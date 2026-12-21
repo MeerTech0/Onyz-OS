@@ -1,0 +1,13 @@
+[Unit]
+Description=Restart to finish updating while nobody is signed in
+Documentation=file:///usr/libexec/onyzos/updates-background
+# Only with "Restart when no one is using the PC" chosen in Settings >
+# Updates, and only once an update has asked for a restart.
+ConditionPathExists=/etc/apt/apt.conf.d/52onyzos-restart
+ConditionPathExists=/run/reboot-required
+ConditionKernelCommandLine=!onyzos.mode=recovery
+ConditionKernelCommandLine=!onyzos.snapshot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/onyzos/updates-background restart

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "dev@onyz-os.vercel.app",
+                "Name": "Onyz OS"
+            }
+        ],
+        "Description": "A picture with the Onyz OS W at the centre, lit by the taskbar underglow's flowing spectrum",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "org.onyzos.warp",
+        "License": "GPL-3.0-or-later",
+        "Name": "Warp",
+        "Version": "0.1.0",
+        "Website": "https://onyz-os.vercel.app"
+    },
+    "X-Plasma-MainScript": "ui/main.qml"
+}

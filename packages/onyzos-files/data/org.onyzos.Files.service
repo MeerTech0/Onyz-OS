@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.onyzos.Files
+Exec=/usr/bin/onyzos-files --service

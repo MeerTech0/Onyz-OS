@@ -1,0 +1,19 @@
+[Unit]
+Description=Install Onyz OS updates in the background
+Documentation=file:///usr/libexec/onyzos/updates-background
+ConditionPathExists=/etc/onyzos/updates-auto-install
+ConditionKernelCommandLine=!onyzos.mode=recovery
+ConditionKernelCommandLine=!onyzos.snapshot
+Wants=network-online.target
+After=network-online.target apt-daily.service apt-daily-upgrade.service
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/libexec/onyzos/updates-background allowed
+ExecStart=/usr/libexec/onyzos/updates-background install
+# As apt's own service: stopping it never kills dpkg half way.
+KillMode=process
+TimeoutStopSec=900
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle

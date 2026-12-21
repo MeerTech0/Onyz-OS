@@ -1,0 +1,12 @@
+PRETTY_NAME="Onyz OS 0.1 Beta 2"
+NAME="Onyz OS"
+VERSION_ID="0.1"
+VERSION="0.1 Beta 2"
+VERSION_CODENAME=trixie
+DEBIAN_CODENAME=trixie
+ID=onyzos
+ID_LIKE=debian
+HOME_URL="https://onyz-os.vercel.app"
+SUPPORT_URL="https://github.com/MeerTech0/Onyz-OS/discussions"
+BUG_REPORT_URL="https://github.com/MeerTech0/Onyz-OS/issues"
+LOGO=onyzos

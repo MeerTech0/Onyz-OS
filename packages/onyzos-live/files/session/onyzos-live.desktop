@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=/usr/libexec/onyzos-live/live-session
+TryExec=/usr/bin/startplasma-wayland
+DesktopNames=KDE
+Name=Onyz OS (live)
+Comment=Try or install Onyz OS from the USB stick

@@ -1,0 +1,35 @@
+onyzos-helpers (0.1.4) trixie; urgency=medium
+
+  * A keyboard or mouse plugged in while the PC is locked works straight
+    away, so you can always sign in again (#387).
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Sun, 20 Dec 2026 21:00:00 +0000
+
+onyzos-helpers (0.1.3) trixie; urgency=medium
+
+  * The game launcher offer keeps watching after an update (#250).
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Thu, 17 Dec 2026 21:30:00 +0000
+
+onyzos-helpers (0.1.2) trixie; urgency=medium
+
+  * The USB lock lets security keys added in Settings through while the
+    screen is locked, so they can unlock it.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Thu, 10 Dec 2026 17:07:05 +0000
+
+onyzos-helpers (0.1.1) trixie; urgency=medium
+
+  * Notices when Steam, Heroic or Lutris is installed, so Onyz OS can offer
+    to get the PC ready for games. Nothing stays running to do it.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Wed, 09 Dec 2026 11:00:00 +0000
+
+onyzos-helpers (0.1.0) trixie; urgency=medium
+
+  * USB lock, Advanced protection in the session, shutdown guard and the
+    camera and microphone lights as small C++ programs in place of Python.
+  * The camera and microphone lights show apps that record through
+    PulseAudio, such as browsers.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Sun, 29 Nov 2026 08:49:02 +0000

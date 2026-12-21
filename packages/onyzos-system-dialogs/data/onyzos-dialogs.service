@@ -1,0 +1,14 @@
+[Unit]
+Description=Onyz OS system dialogs
+PartOf=graphical-session.target
+After=plasma-core.target
+
+[Service]
+ExecStart=/usr/libexec/onyzos/onyzos-dialogs --session
+BusName=org.onyzos.SystemDialogs
+Slice=session.slice
+TimeoutStopSec=5sec
+Restart=on-failure
+
+[Install]
+WantedBy=plasma-workspace.target

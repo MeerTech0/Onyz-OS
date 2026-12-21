@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.onyzos.WalletKeys1
+Exec=/usr/libexec/onyzos/onyzos-wallet-keys
+User=root
+SystemdService=onyzos-wallet-keys.service

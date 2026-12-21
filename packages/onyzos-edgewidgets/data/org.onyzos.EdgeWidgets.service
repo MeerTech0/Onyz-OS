@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.onyzos.EdgeWidgets
+Exec=/usr/bin/onyzos-edgewidgets
+SystemdService=onyzos-edgewidgets.service

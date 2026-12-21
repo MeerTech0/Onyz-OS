@@ -1,0 +1,44 @@
+Description: Onyz OS office variant of the OnyzOS Kvantum theme
+ OnyzOSOffice and OnyzOSOfficeLight are the OnyzOS theme with the denser
+ toolbar buttons and drop-downs (28 px) of the Write and Tables ribbon on
+ the design boards. kvantum.kvconfig gives them to LibreOffice; like OnyzOS
+ they mean whichever variant matches the colour scheme applied, and follow
+ light and dark mode and the accent while LibreOffice is open.
+Author: Onyz OS Developers <dev@onyz-os.vercel.app>
+Forwarded: not-needed
+
+--- a/Kvantum/style/Kvantum.cpp
++++ b/Kvantum/style/Kvantum.cpp
+@@ -241,6 +241,16 @@
+     onyzosAccent_ = onyzosSystemAccent().name();
+     onyzosFollowScheme();
+   }
++  /* Onyz OS: OnyzOSOffice and OnyzOSOfficeLight are the same theme with the
++     denser toolbar buttons and drop-downs of the Write and Tables ribbon,
++     given to LibreOffice in kvantum.kvconfig, and follow the scheme too. */
++  else if (theme == KL1("OnyzOSOffice") || theme == KL1("OnyzOSOfficeLight"))
++  {
++    onyzosVariant_ = onyzosSchemeVariant();
++    theme = onyzosVariant_ == KL1("OnyzOSLight") ? KL1("OnyzOSOfficeLight") : KL1("OnyzOSOffice");
++    onyzosAccent_ = onyzosSystemAccent().name();
++    onyzosFollowScheme();
++  }
+ 
+   setBuiltinDefaultTheme();
+   setTheme(theme, useDark);
+--- a/Kvantum/style/qt5/Kvantum5.cpp
++++ b/Kvantum/style/qt5/Kvantum5.cpp
+@@ -279,6 +279,13 @@
+     theme = onyzosVariant_ = onyzosSchemeVariant();
+     onyzosFollowScheme();
+   }
++  else if (theme == QLatin1String("OnyzOSOffice") || theme == QLatin1String("OnyzOSOfficeLight"))
++  {
++    onyzosVariant_ = onyzosSchemeVariant();
++    theme = onyzosVariant_ == QLatin1String("OnyzOSLight") ? QStringLiteral("OnyzOSOfficeLight")
++                                                            : QStringLiteral("OnyzOSOffice");
++    onyzosFollowScheme();
++  }
+ 
+   setBuiltinDefaultTheme();
+   setTheme(theme, useDark);

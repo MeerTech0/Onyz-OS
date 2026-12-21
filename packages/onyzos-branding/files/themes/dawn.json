@@ -1,0 +1,27 @@
+{
+    "id": "dawn",
+    "name": "Dawn",
+    "order": 1,
+    "default": true,
+    "description": "The Onyz OS look. Calm and easy on the eyes, day or night.",
+    "mode": "dark",
+    "accent": {
+        "name": "Glacier",
+        "colour": "#8fb4ff"
+    },
+    "textOnAccent": "#0f1530",
+    "accentText": "#b9cfff",
+    "glass": {
+        "colour": "#181a22",
+        "alpha": 0.95
+    },
+    "taskbarGlass": {"colour": "#12141c", "alpha": 0.92},
+    "wallpaper": "/usr/share/wallpapers/OnyzOS",
+    "moreWallpapers": [
+        "/usr/share/wallpapers/OnyzOS-fog-ridges",
+        "/usr/share/wallpapers/OnyzOS-fog-ridges-evening",
+        "/usr/share/wallpapers/OnyzOS-misty-lake-sunrise"
+    ],
+    "underglow": false,
+    "desktopTheme": "onyzos"
+}

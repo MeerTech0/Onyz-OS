@@ -1,0 +1,5 @@
+qt_add_executable(onyzos-advanced-session main.cpp)
+target_link_libraries(onyzos-advanced-session PRIVATE Qt6::Core Qt6::DBus)
+target_compile_options(onyzos-advanced-session PRIVATE -Wall -Wextra)
+target_compile_definitions(onyzos-advanced-session PRIVATE QT_NO_CAST_FROM_ASCII)
+install(TARGETS onyzos-advanced-session RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/onyzos)

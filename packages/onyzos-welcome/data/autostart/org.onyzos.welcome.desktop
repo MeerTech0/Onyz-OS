@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Onyz OS
+Exec=onyzos-welcome --autostart
+Icon=onyzos
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-autostart-condition=onyzos-welcomerc:General:ShowWelcome:true

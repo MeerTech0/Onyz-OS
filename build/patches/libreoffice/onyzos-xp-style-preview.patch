@@ -1,0 +1,228 @@
+Description: Live preview of paragraph styles from the style cards
+ In Word, resting the pointer on a style in the gallery shows it in the
+ document, and moving away takes it back. Write's style cards applied only
+ on click.
+ After the pointer rests on a card for 250 ms, its style is applied as one
+ undo step; leaving the card, or moving to another, undoes that step again,
+ clears it from Redo and puts the selection and the document's modified
+ state back. Nothing is previewed while there is something to redo (undoing
+ the preview would lose it), and if anything else lands on the undo stack
+ meanwhile the preview stays as a real change instead. A click applies the
+ style for real as before.
+ The font name and size boxes are not covered: their drop-down lists give
+ no hover position to preview.
+Author: Onyz OS Developers <dev@onyz-os.vercel.app>
+Forwarded: not-needed
+
+--- a/svx/source/inc/StylesPreviewWindow.hxx
++++ b/svx/source/inc/StylesPreviewWindow.hxx
+@@ -24,6 +24,7 @@
+ #include <svl/style.hxx>
+ #include <com/sun/star/frame/XDispatchProvider.hpp>
+ #include <com/sun/star/frame/XFrame.hpp>
++#include <com/sun/star/uno/Any.hxx>
+ #include <sfx2/sfxstatuslistener.hxx>
+ #include <vcl/weld/IconView.hxx>
+ 
+@@ -128,6 +129,19 @@
+ 
+     OUString m_sSelectedStyle;
+ 
++    // Onyz OS: resting the pointer on a card shows the style in the document,
++    // as Word's gallery does, and moving off takes it back. The preview is
++    // one undo step that is undone again and never stays in the history.
++    Timer m_aOnyzOSPreviewTimer;
++    OUString m_sOnyzOSHover;
++    OUString m_sOnyzOSPreviewTitle;
++    sal_Int32 m_nOnyzOSPreviewDepth = -1;
++    bool m_bOnyzOSWasModified = false;
++    css::uno::Any m_aOnyzOSSelection;
++    DECL_LINK(OnyzOSPreview, Timer*, void);
++    void OnyzOSHover(const OUString& rStyle);
++    void OnyzOSEndPreview();
++
+     DECL_LINK(Selected, weld::ItemView&, void);
+     DECL_LINK(DoubleClick, const weld::TreeIter&, bool);
+     DECL_LINK(DoCommand, const CommandEvent&, bool);
+--- a/svx/source/tbxctrls/StylesPreviewWindow.cxx
++++ b/svx/source/tbxctrls/StylesPreviewWindow.cxx
+@@ -90,6 +90,9 @@
+ 
+ #include <com/sun/star/beans/XPropertySet.hpp>
+ #include <com/sun/star/frame/XModel3.hpp>
++#include <com/sun/star/document/XUndoManagerSupplier.hpp>
++#include <com/sun/star/util/XModifiable.hpp>
++#include <com/sun/star/view/XSelectionSupplier.hpp>
+ #include <com/sun/star/drawing/FillStyle.hpp>
+ #include <com/sun/star/i18n/ScriptType.hpp>
+ 
+@@ -462,9 +465,15 @@
+     , m_aUpdateTask(*this)
+     , m_aDefaultStyles(rDefaultStyles)
+     , m_bCards(!comphelper::LibreOfficeKit::isActive())
++    , m_aOnyzOSPreviewTimer("StylesPreviewWindow OnyzOSPreview")
+ {
+     StylePreviewCache::RegisterClient();
+ 
++    // Word waits a moment too, so sweeping across the gallery does not
++    // restyle the paragraph at every card.
++    m_aOnyzOSPreviewTimer.SetTimeout(250);
++    m_aOnyzOSPreviewTimer.SetInvokeHandler(LINK(this, StylesPreviewWindow_Base, OnyzOSPreview));
++
+     if (m_bCards)
+         SetCardsWidth();
+ 
+@@ -490,8 +499,119 @@
+                                   + lcl_cpx(StyleItemController::CARD_GAP));
+ }
+ 
++namespace
++{
++css::uno::Reference<css::document::XUndoManager>
++lcl_onyzosUndoManager(const css::uno::Reference<css::frame::XFrame>& xFrame)
++{
++    if (!xFrame.is() || !xFrame->getController().is())
++        return {};
++    css::uno::Reference<css::document::XUndoManagerSupplier> xSupplier(
++        xFrame->getController()->getModel(), css::uno::UNO_QUERY);
++    return xSupplier.is() ? xSupplier->getUndoManager() : nullptr;
++}
++
++css::uno::Reference<css::util::XModifiable>
++lcl_onyzosModifiable(const css::uno::Reference<css::frame::XFrame>& xFrame)
++{
++    if (!xFrame.is() || !xFrame->getController().is())
++        return {};
++    return css::uno::Reference<css::util::XModifiable>(xFrame->getController()->getModel(),
++                                                       css::uno::UNO_QUERY);
++}
++}
++
++void StylesPreviewWindow_Base::OnyzOSHover(const OUString& rStyle)
++{
++    if (rStyle == m_sOnyzOSHover)
++        return;
++    m_sOnyzOSHover = rStyle;
++    if (rStyle.isEmpty())
++    {
++        m_aOnyzOSPreviewTimer.Stop();
++        OnyzOSEndPreview();
++    }
++    else
++        m_aOnyzOSPreviewTimer.Start();
++}
++
++IMPL_LINK_NOARG(StylesPreviewWindow_Base, OnyzOSPreview, Timer*, void)
++{
++    OnyzOSEndPreview();
++    if (m_sOnyzOSHover.isEmpty())
++        return;
++    try
++    {
++        css::uno::Reference<css::document::XUndoManager> xUndo = lcl_onyzosUndoManager(m_xFrame);
++        css::uno::Reference<css::util::XModifiable> xModifiable = lcl_onyzosModifiable(m_xFrame);
++        // Undoing the preview would also throw away what Redo holds, so
++        // there is no preview while there is something to redo.
++        if (!xUndo.is() || !xModifiable.is() || xUndo->isLocked() || xUndo->isRedoPossible())
++            return;
++        const sal_Int32 nDepth = xUndo->getAllUndoActionTitles().getLength();
++        m_bOnyzOSWasModified = xModifiable->isModified();
++        // Undo selects what it put back; the cursor goes back where it was.
++        css::uno::Reference<css::view::XSelectionSupplier> xSel(m_xFrame->getController(),
++                                                                css::uno::UNO_QUERY);
++        m_aOnyzOSSelection = xSel.is() ? xSel->getSelection() : css::uno::Any();
++        xUndo->enterUndoContext(m_sOnyzOSHover);
++        comphelper::dispatchCommand(
++            u".uno:StyleApply"_ustr, m_xFrame,
++            { comphelper::makePropertyValue(u"Template"_ustr, m_sOnyzOSHover),
++              comphelper::makePropertyValue(u"Family"_ustr, sal_Int16(SfxStyleFamily::Para)) });
++        xUndo->leaveUndoContext();
++        if (xUndo->getAllUndoActionTitles().getLength() == nDepth + 1)
++        {
++            m_nOnyzOSPreviewDepth = nDepth + 1;
++            m_sOnyzOSPreviewTitle = xUndo->getCurrentUndoActionTitle();
++        }
++        else if (!m_bOnyzOSWasModified)
++            xModifiable->setModified(false);
++    }
++    catch (const css::uno::Exception&)
++    {
++        m_nOnyzOSPreviewDepth = -1;
++    }
++}
++
++void StylesPreviewWindow_Base::OnyzOSEndPreview()
++{
++    if (m_nOnyzOSPreviewDepth < 0)
++        return;
++    const sal_Int32 nDepth = m_nOnyzOSPreviewDepth;
++    m_nOnyzOSPreviewDepth = -1;
++    try
++    {
++        css::uno::Reference<css::document::XUndoManager> xUndo = lcl_onyzosUndoManager(m_xFrame);
++        if (!xUndo.is() || xUndo->isLocked())
++            return;
++        // Anything done since (typing with the pointer still on a card)
++        // keeps the preview as a real change rather than undoing that.
++        if (xUndo->getAllUndoActionTitles().getLength() != nDepth
++            || xUndo->getCurrentUndoActionTitle() != m_sOnyzOSPreviewTitle)
++            return;
++        xUndo->undo();
++        xUndo->clearRedo();
++        css::uno::Reference<css::view::XSelectionSupplier> xSel(m_xFrame->getController(),
++                                                                css::uno::UNO_QUERY);
++        if (xSel.is() && m_aOnyzOSSelection.hasValue())
++            xSel->select(m_aOnyzOSSelection);
++        m_aOnyzOSSelection.clear();
++        css::uno::Reference<css::util::XModifiable> xModifiable = lcl_onyzosModifiable(m_xFrame);
++        if (xModifiable.is() && !m_bOnyzOSWasModified)
++            xModifiable->setModified(false);
++    }
++    catch (const css::uno::Exception&)
++    {
++    }
++}
++
+ IMPL_LINK(StylesPreviewWindow_Base, Selected, weld::ItemView&, rIconView, void)
+ {
++    // A click applies the style for real, as its own undo step.
++    m_aOnyzOSPreviewTimer.Stop();
++    OnyzOSEndPreview();
++
+     OUString sStyleName = rIconView.get_selected_id();
+     if (m_bCards)
+     {
+@@ -552,6 +672,8 @@
+ 
+ StylesPreviewWindow_Base::~StylesPreviewWindow_Base()
+ {
++    m_aOnyzOSPreviewTimer.Stop();
++    OnyzOSEndPreview();
+     m_xStatusListener->UnBind();
+ 
+     m_aUpdateTask.Stop();
+@@ -1040,6 +1162,24 @@
+ // ribbon's own colour instead.
+ IMPL_LINK(StylesPreviewWindow_Impl, OnyzOSViewEvent, VclWindowEvent&, rEvent, void)
+ {
++    if (rEvent.GetId() == VclEventId::WindowMouseMove && m_xStylesView)
++    {
++        const MouseEvent* pMEvt = static_cast<const MouseEvent*>(rEvent.GetData());
++        OUString sStyle;
++        if (pMEvt && !pMEvt->IsLeaveWindow())
++        {
++            if (std::unique_ptr<weld::TreeIter> xIter
++                = m_xStylesView->get_item_at_pos(pMEvt->GetPosPixel()))
++            {
++                const OUString sId(m_xStylesView->get_id(*xIter));
++                for (const auto& rStyle : m_aAllStyles)
++                    if (rStyle.commonName == sId)
++                        sStyle = rStyle.translatedName;
++            }
++        }
++        OnyzOSHover(sStyle);
++        return;
++    }
+     if (rEvent.GetId() != VclEventId::WindowResize || !m_xOnyzOSStrip)
+         return;
+     const Size aView(rEvent.GetWindow()->GetOutputSizePixel());

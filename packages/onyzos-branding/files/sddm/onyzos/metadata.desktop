@@ -1,0 +1,16 @@
+[SddmGreeterTheme]
+Name=Onyz OS
+Description=Onyz OS sign-in screen
+Author=Onyz OS
+Copyright=Onyz OS
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=0.1.0
+Website=https://onyz-os.vercel.app
+Screenshot=preview.png
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+Theme-Id=onyzos
+Theme-API=2.0
+QtVersion=6

@@ -1,0 +1,6 @@
+winmode/__init__.py usr/lib/onyzos/winmode/winmode
+winmode/compat.py usr/lib/onyzos/winmode/winmode
+winmode/run.py usr/lib/onyzos/winmode/winmode
+bin/wild-run usr/bin
+data/compat/00-onyzos.json usr/share/onyzos/compat
+data/org.onyzos.run.desktop usr/share/applications

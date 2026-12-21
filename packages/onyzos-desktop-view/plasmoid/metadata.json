@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "dev@onyz-os.vercel.app",
+                "Name": "Onyz OS Developers"
+            }
+        ],
+        "Category": "Containments",
+        "Description": "The Onyz OS desktop: icons, the right-click menu and the wallpaper",
+        "EnabledByDefault": true,
+        "Icon": "user-desktop",
+        "Id": "org.onyzos.desktop",
+        "License": "GPL-2.0+",
+        "Name": "Onyz OS desktop",
+        "Version": "0.1.0",
+        "Website": "https://onyz-os.vercel.app"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "Desktop"
+}

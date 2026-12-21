@@ -1,0 +1,16 @@
+[Unit]
+Description=Onyz OS protection level
+Documentation=file:///usr/libexec/onyzos/settings-protection
+# The firewall goes up before any network does.
+DefaultDependencies=no
+Before=network-pre.target
+Wants=network-pre.target
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/onyzos/settings-protection boot
+
+[Install]
+WantedBy=multi-user.target

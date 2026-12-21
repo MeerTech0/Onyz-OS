@@ -1,0 +1,17 @@
+[Unit]
+Description=Note a password unlock for fingerprint sign-in
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/libexec/onyzos/fingerprint-stamp --serve
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Reads /etc/shadow through unix_chkpwd and writes only /run/onyzos.
+ProtectSystem=strict
+ReadWritePaths=/run/onyzos
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

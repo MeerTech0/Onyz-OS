@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Onyz OS
+Comment=Set up your taskbar, colours, privacy and apps, and bring your files across from Windows
+Exec=onyzos-welcome
+Icon=onyzos
+Categories=System;
+NoDisplay=true
+StartupNotify=false
+X-KDE-StartupNotify=false

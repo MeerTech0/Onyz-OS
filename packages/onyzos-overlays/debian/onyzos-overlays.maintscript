@@ -1,0 +1,1 @@
+rm_conffile /etc/xdg/autostart/org.onyzos.clipboard.desktop 0.1.16~

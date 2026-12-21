@@ -1,0 +1,6 @@
+files/grub/14_onyzos_startup usr/lib/onyzos/grub.d/
+files/grub/16_onyzos_startup usr/lib/onyzos/grub.d/
+files/dracut/90onyzos-startup usr/lib/dracut/modules.d/
+files/startup-ctl usr/libexec/onyzos/
+files/startup-status usr/libexec/onyzos/
+files/polkit/org.onyzos.startup.policy usr/share/polkit-1/actions/

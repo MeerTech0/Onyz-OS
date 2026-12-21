@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "dev@onyz-os.vercel.app",
+                "Name": "Onyz OS"
+            }
+        ],
+        "Category": "",
+        "Description": "Dark glass, Albert Sans and a floating taskbar",
+        "Id": "org.onyzos.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "Onyz OS",
+        "Version": "0.1.0",
+        "Website": "https://onyz-os.vercel.app"
+    },
+    "X-Plasma-APIVersion": "2"
+}

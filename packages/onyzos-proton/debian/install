@@ -1,0 +1,5 @@
+data/onyzos-proton usr/bin
+data/settings-windows-drives usr/libexec/onyzos
+data/pinned.json usr/share/onyzos-proton
+tool/onyzos-run usr/share/onyzos-proton
+data/org.onyzos.windows-drives.policy usr/share/polkit-1/actions

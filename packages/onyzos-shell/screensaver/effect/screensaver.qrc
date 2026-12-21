@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/onyzos/screensaver">
+        <file>Screen.qml</file>
+    </qresource>
+</RCC>

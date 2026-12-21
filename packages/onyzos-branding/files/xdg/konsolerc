@@ -1,0 +1,3 @@
+# Terminal starts with the Onyz OS profile from /usr/share/onyzos/konsole.
+[Desktop Entry]
+DefaultProfile=OnyzOS.profile

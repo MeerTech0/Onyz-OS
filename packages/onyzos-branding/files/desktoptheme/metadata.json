@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "dev@onyz-os.vercel.app",
+                "Name": "Onyz OS"
+            }
+        ],
+        "Description": "Dark glass panels and popups",
+        "Id": "onyzos",
+        "License": "GPL-3.0-or-later",
+        "Name": "Onyz OS",
+        "Version": "0.1.0",
+        "Website": "https://onyz-os.vercel.app"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

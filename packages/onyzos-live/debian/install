@@ -1,0 +1,11 @@
+files/90-onyzos-live.conf etc/sddm.conf.d/
+files/90-onyzos-live etc/sudoers.d/
+files/dracut/90onyzos-check usr/lib/dracut/modules.d/
+files/session/onyzos-live.desktop usr/share/wayland-sessions/
+files/session/live-session usr/libexec/onyzos-live/
+files/dev/onyzos-dev-only.conf usr/lib/systemd/system/qemu-guest-agent.service.d/
+files/systemd/onyzos-live.conf etc/systemd/system/sddm.service.d/
+files/session/live-language usr/libexec/onyzos-live/
+files/languages usr/share/onyzos-live/
+files/systemd/onyzos-live-language.service usr/lib/systemd/system/
+files/systemd/user-kwin/onyzos-live-locale1.conf usr/lib/systemd/user/plasma-kwin_wayland.service.d/

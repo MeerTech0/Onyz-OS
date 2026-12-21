@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Onyz OS setup
+Comment=Sets up a newly installed computer
+Exec=/usr/libexec/onyzos/onyzos-setup-session
+DesktopNames=KDE
+NoDisplay=true

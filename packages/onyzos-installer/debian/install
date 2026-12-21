@@ -1,0 +1,6 @@
+files/calamares/* etc/calamares/
+files/install-onyzos usr/bin/
+files/install-onyzos.desktop usr/share/applications/
+files/libexec/* usr/libexec/onyzos-installer/
+files/calamares/lang/*.qm usr/share/calamares/lang/
+files/modules/* usr/share/onyzos-installer/modules/

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Onyz OS Brave theme
+Exec=/usr/libexec/onyzos/brave-gtk-theme
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

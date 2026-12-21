@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows mode
+Comment=Opens a Windows shortcut in Windows mode
+Exec=onyzos-winmode open %f
+Icon=onyzos-windows-mode
+NoDisplay=true
+MimeType=application/x-ms-shortcut;

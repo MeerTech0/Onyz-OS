@@ -1,0 +1,17 @@
+#!/usr/bin/make -f
+
+LIB := debian/onyzos-speech/usr/lib/onyzos-speech
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	install -d $(LIB) debian/onyzos-speech/usr/lib/speech-dispatcher-modules \
+		debian/onyzos-speech/usr/libexec/onyzos debian/onyzos-speech/usr/share/onyzos-speech
+	install -m644 files/layout.py files/kokoro.py files/worker.py files/vocab.json $(LIB)/
+	install -m755 files/sd_onyzos debian/onyzos-speech/usr/lib/speech-dispatcher-modules/sd_onyzos
+	install -m755 files/speech-fetch debian/onyzos-speech/usr/libexec/onyzos/speech-fetch
+	install -m644 files/speechd.conf debian/onyzos-speech/usr/share/onyzos-speech/speechd.conf
+
+override_dh_installsystemd:
+	dh_installsystemd --name=onyzos-speech-fetch --no-start

@@ -1,0 +1,14 @@
+onyzos_protect/*.py usr/lib/onyzos-protect/onyzos_protect
+data/cold-resume.sh usr/lib/onyzos-protect
+data/onyzos-protectd usr/libexec/onyzos
+data/onyzos-cold usr/libexec/onyzos
+data/onyzos-protectd.service usr/lib/systemd/system
+data/onyzos-cold@.service usr/lib/systemd/system
+data/onyzos-sleep-cold usr/lib/systemd/system-sleep
+data/org.onyzos.Protect.service usr/share/dbus-1/system-services
+data/org.onyzos.Protect.conf usr/share/dbus-1/system.d
+data/org.onyzos.protect.policy usr/share/polkit-1/actions
+data/50-onyzos-protect.conf usr/lib/dracut/dracut.conf.d
+data/onyzos-protect-relock.path usr/lib/systemd/system
+data/onyzos-protect-relock.service usr/lib/systemd/system
+data/onyzos-protect-release.service usr/lib/systemd/system

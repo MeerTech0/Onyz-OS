@@ -1,0 +1,4 @@
+# Links rather than files in /etc/grub.d, as onyzos-base does, so the
+# scripts are not configuration files and updates replace them.
+usr/lib/onyzos/grub.d/14_onyzos_startup etc/grub.d/14_onyzos_startup
+usr/lib/onyzos/grub.d/16_onyzos_startup etc/grub.d/16_onyzos_startup

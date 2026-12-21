@@ -1,0 +1,4 @@
+usr/libexec/onyzos/kde-settings-redirect usr/bin/systemsettings
+usr/libexec/onyzos/kde-settings-redirect usr/bin/kcmshell6
+usr/lib/systemd/user/onyzos-advanced-session.service usr/lib/systemd/user/graphical-session.target.wants/onyzos-advanced-session.service
+usr/lib/systemd/user/onyzos-save-memory-first-run.service usr/lib/systemd/user/graphical-session.target.wants/onyzos-save-memory-first-run.service

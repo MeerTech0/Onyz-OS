@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Onyz OS
+GenericName=System Installer
+Comment=Install Onyz OS to this computer
+Exec=install-onyzos
+Icon=onyzos
+Terminal=false
+Categories=Qt;System;
+Keywords=install;installer;calamares;setup;
+StartupWMClass=calamares
+StartupNotify=true

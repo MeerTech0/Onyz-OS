@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=App start tracking
+Exec=/usr/libexec/onyzos/onyzos-launchd
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=1

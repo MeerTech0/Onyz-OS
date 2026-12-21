@@ -1,0 +1,28 @@
+Source: onyzos-helpers
+Section: admin
+Priority: optional
+Maintainer: Onyz OS Developers <dev@onyz-os.vercel.app>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake,
+ qt6-base-dev,
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: onyzos-helpers
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+# Its programs were scripts in these packages before.
+Replaces:
+ onyzos-settings (<< 0.1.115),
+ onyzos-branding (<< 0.1.128),
+Breaks:
+ onyzos-settings (<< 0.1.115),
+ onyzos-branding (<< 0.1.128),
+Description: Onyz OS background helpers
+ The small programs behind Advanced protection's USB lock and session
+ options, finishing lid and power button shutdowns, the camera and
+ microphone lights on the taskbar, and the offer to get the PC ready for
+ games when a game launcher is installed.

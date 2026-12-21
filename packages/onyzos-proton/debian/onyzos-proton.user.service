@@ -1,0 +1,12 @@
+[Unit]
+Description=Onyz OS Proton: keep Windows games set up in Steam
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/onyzos-proton ensure
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=graphical-session.target

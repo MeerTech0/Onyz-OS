@@ -1,0 +1,5 @@
+qt_add_executable(onyzos-usb-lock main.cpp)
+target_link_libraries(onyzos-usb-lock PRIVATE Qt6::Core Qt6::DBus)
+target_compile_options(onyzos-usb-lock PRIVATE -Wall -Wextra)
+target_compile_definitions(onyzos-usb-lock PRIVATE QT_NO_CAST_FROM_ASCII)
+install(TARGETS onyzos-usb-lock RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/onyzos)

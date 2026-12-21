@@ -1,0 +1,15 @@
+[Unit]
+Description=Download the Kokoro voices for Onyz OS's speech
+Documentation=file:///usr/libexec/onyzos/speech-fetch
+ConditionKernelCommandLine=!rd.live.image
+ConditionKernelCommandLine=!onyzos.mode=recovery
+ConditionKernelCommandLine=!onyzos.snapshot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/onyzos/speech-fetch
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

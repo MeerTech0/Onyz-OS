@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar reminders
+Comment=Shows reminders for your events
+Exec=onyzos-calendar --reminders
+Icon=org.onyzos.calendar
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-phase=2
+X-GNOME-Autostart-Delay=5

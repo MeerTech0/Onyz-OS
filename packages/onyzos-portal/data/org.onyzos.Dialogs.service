@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.onyzos.Dialogs
+Exec=/usr/libexec/onyzos/onyzos-portal
+SystemdService=onyzos-portal.service

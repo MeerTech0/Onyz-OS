@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.onyzos.Installs
+Exec=/usr/libexec/onyzos/onyzos-installs
+User=root
+SystemdService=onyzos-installs.service

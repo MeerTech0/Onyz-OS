@@ -1,0 +1,137 @@
+onyzos-installer (0.1.17) trixie; urgency=medium
+
+  * The recovery key goes only on the encrypted partition this install
+    makes, so an encrypted partition on another disk no longer stops the
+    install with "The recovery key could not be added".
+  * The full licence window ends at the end of the terms, without the
+    appendix full of <name of author> placeholders.
+  * The "Don't encrypt" choice talks about any computer, not just laptops.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Sun, 20 Dec 2026 12:00:00 +0000
+
+onyzos-installer (0.1.16) trixie; urgency=medium
+
+  * The keyboard layout picked in the installer reaches the whole live
+    session, the layout indicator included, instead of the installer
+    window alone.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Mon, 07 Dec 2026 12:00:00 +0000
+
+onyzos-installer (0.1.15) trixie; urgency=medium
+
+  * The install progress bar moves more smoothly.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Fri, 04 Dec 2026 18:00:00 +0000
+
+onyzos-installer (0.1.14) trixie; urgency=medium
+
+  * New installs mount the EFI partition with nofail.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Sat, 28 Nov 2026 16:06:15 +0000
+
+onyzos-installer (0.1.13) trixie; urgency=medium
+
+  * When another system is on the PC (Windows or another Linux), the
+    start-up menu shows at every start with a countdown to Onyz OS,
+    instead of only while Space is held.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Thu, 26 Nov 2026 13:17:03 +0000
+
+onyzos-installer (0.1.12) trixie; urgency=medium
+
+  * The install no longer fails at the boot loader on computers whose
+    firmware refuses a new boot entry: it carries on without one, and
+    Onyz OS starts from the fallback path.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Sat, 21 Nov 2026 21:10:00 +0000
+
+onyzos-installer (0.1.11) trixie; urgency=medium
+
+  * The keyboard search finds layouts by country, language and key order
+    too: Belgium or AZERTY find Belgian.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Sat, 14 Nov 2026 12:20:00 +0000
+
+onyzos-installer (0.1.10) trixie; urgency=medium
+
+  * The disk password and account password boxes take only what is typed:
+    nothing can be pasted into them.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Sat, 14 Nov 2026 09:45:00 +0000
+
+onyzos-installer (0.1.9) trixie; urgency=medium
+
+  * Encrypted installs get TRIM and the faster encryption settings.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Fri, 13 Nov 2026 17:15:00 +0000
+
+onyzos-installer (0.1.8) trixie; urgency=medium
+
+  * Closing the installer before the install starts no longer ends on a
+    crash report.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Fri, 13 Nov 2026 17:00:00 +0000
+
+onyzos-installer (0.1.7) trixie; urgency=medium
+
+  * The first step is a licence page: Onyz OS is free software under the
+    GNU GPL with no warranty, its makers are not liable, and the box must
+    be ticked to go on. The full licence opens at sections 15 and 16 and
+    can be saved. Quit leaves the PC untouched.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Fri, 13 Nov 2026 12:00:00 +0000
+
+onyzos-installer (0.1.6) trixie; urgency=medium
+
+  * The install page says when a step is still working and for how long,
+    with the bar gently pulsing, instead of sitting on one number. The
+    bar's shares follow the time each step takes.
+  * The install keeps its own log in /var/log/onyzos-install.log, readable
+    only by the administrator.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Fri, 13 Nov 2026 11:00:00 +0000
+
+onyzos-installer (0.1.5) trixie; urgency=medium
+
+  * Remove everything no longer asks to remove a USB stick or mentions a trial.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Thu, 12 Nov 2026 16:11:19 +0000
+
+onyzos-installer (0.1.4) trixie; urgency=medium
+
+  * The sign-in and lock screens say the disk is encrypted on new installs
+    too.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Thu, 12 Nov 2026 13:00:00 +0000
+
+onyzos-installer (0.1.3) trixie; urgency=medium
+
+  * The installer window uses the same neutral greys as the rest of
+    Onyz OS: no navy behind the pages, in the disk bar or on the picked
+    choice.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Thu, 12 Nov 2026 12:00:00 +0000
+
+onyzos-installer (0.1.2) trixie; urgency=medium
+
+  * New installs keep the system on Btrfs inside the encryption, with
+    separate subvolumes for home, restore points, logs, caches, Windows
+    mode and the reset copy, so the system can go back to a restore
+    point.
+  * A signed copy of Onyz OS is kept on the new system for Reset Onyz OS
+    and start-up recovery.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Thu, 12 Nov 2026 01:00:00 +0000
+
+onyzos-installer (0.1.1) trixie; urgency=medium
+
+  * No navy left: surfaces, glass, shadows and the logo tile use the
+    same neutral greys as the rest of Onyz OS.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Wed, 11 Nov 2026 22:40:26 +0000
+
+onyzos-installer (0.1.0) trixie; urgency=medium
+
+  * Initial release.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Fri, 06 Nov 2026 12:00:00 +0000

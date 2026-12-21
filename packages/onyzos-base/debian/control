@@ -1,0 +1,29 @@
+Source: onyzos-base
+Section: metapackages
+Priority: optional
+Maintainer: Onyz OS Developers <dev@onyz-os.vercel.app>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: onyzos-base
+Architecture: all
+Depends:
+ ${misc:Depends},
+ kicksecure-baremetal-cli,
+ security-misc-desktop,
+ network-manager,
+ sudo,
+# trixie dropped login from the essential set, so the image build no longer
+# brings it in, and without it the text consoles can never sign anyone in.
+ login,
+ polkitd,
+ locales,
+ systemd-zram-generator,
+ systemd-oomd,
+ systemd-timesyncd,
+ onyzos-zlib-ng,
+Description: Onyz OS base system
+ Identity and security layer of Onyz OS. Pulls in the Kicksecure hardening
+ packages (kernel and sysctl hardening, AppArmor profiles, secure time sync,
+ USB device control, RAM wipe on shutdown) and marks the system as Onyz OS.

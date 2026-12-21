@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Onyz OS
+Description=Onyz OS boot screen with disk unlock
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/onyzos
+ScriptFile=/usr/share/plymouth/themes/onyzos/onyzos.script

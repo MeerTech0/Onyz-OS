@@ -1,0 +1,9 @@
+files/apt/80onyzos-restore-points etc/apt/apt.conf.d/
+files/kernel/zz-onyzos-restore-points etc/kernel/postrm.d/
+files/polkit/org.onyzos.recovery.policy files/polkit/org.onyzos.rewind.policy usr/share/polkit-1/actions/
+files/systemd/*.service files/systemd/*.timer usr/lib/systemd/system/
+files/systemd/swap-file-creator.service.d usr/lib/systemd/system/
+files/dracut/91onyzos-restore usr/lib/dracut/modules.d/
+files/grub/15_onyzos_recovery usr/lib/onyzos/grub.d/
+files/generator/onyzos-safe-mode usr/lib/systemd/user-generators/
+files/autostart/onyzos-restore-preview.desktop etc/xdg/autostart/

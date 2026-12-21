@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Email": "dev@onyz-os.vercel.app", "Name": "Onyz OS" }],
+        "Description": "Send files to your linked phone or PC",
+        "Icon": "network-connect",
+        "License": "GPL-3.0-or-later",
+        "Name": "Send to a linked device"
+    },
+    "X-Purpose-Constraints": ["dbus:org.onyzos.Link"],
+    "X-Purpose-InboundArguments": ["urls"],
+    "X-Purpose-OutboundArguments": [],
+    "X-Purpose-PluginTypes": ["Export"]
+}

@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.onyzos.WindowsMode1
+Exec=/usr/libexec/onyzos/winmoded
+User=root
+SystemdService=onyzos-winmoded.service

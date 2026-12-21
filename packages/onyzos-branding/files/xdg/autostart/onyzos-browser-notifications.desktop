@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Onyz OS browser notifications
+Exec=/usr/libexec/onyzos/browser-notifications
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

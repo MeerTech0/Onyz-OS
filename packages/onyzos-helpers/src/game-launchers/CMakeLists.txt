@@ -1,0 +1,5 @@
+qt_add_executable(onyzos-game-launchers main.cpp)
+target_link_libraries(onyzos-game-launchers PRIVATE Qt6::Core Qt6::DBus)
+target_compile_options(onyzos-game-launchers PRIVATE -Wall -Wextra)
+target_compile_definitions(onyzos-game-launchers PRIVATE QT_NO_CAST_FROM_ASCII)
+install(TARGETS onyzos-game-launchers RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/onyzos)

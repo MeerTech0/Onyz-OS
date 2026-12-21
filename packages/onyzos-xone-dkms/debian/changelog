@@ -1,0 +1,6 @@
+onyzos-xone-dkms (0.1.0) trixie; urgency=medium
+
+  * The Xbox Wireless Adapter gets its driver from Settings when it is
+    plugged in.
+
+ -- Onyz OS Developers <dev@onyz-os.vercel.app>  Wed, 16 Dec 2026 12:00:00 +0000

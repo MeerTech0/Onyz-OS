@@ -1,0 +1,14 @@
+[Unit]
+Description=Onyz OS first boot setup helper
+
+[Service]
+Type=dbus
+BusName=org.onyzos.Setup1
+ExecStart=/usr/libexec/onyzos/onyzos-setup-helper
+Environment=LANG=C.UTF-8
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes

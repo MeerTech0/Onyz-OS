@@ -1,0 +1,17 @@
+usr/share/sounds/onyzos/stereo/bell.oga usr/share/sounds/onyzos/stereo/bell-window-system.oga
+usr/share/sounds/onyzos/stereo/complete.oga usr/share/sounds/onyzos/stereo/completion-success.oga
+usr/share/sounds/onyzos/stereo/dialog-error.oga usr/share/sounds/onyzos/stereo/dialog-error-serious.oga
+usr/share/sounds/onyzos/stereo/dialog-question.oga usr/share/sounds/onyzos/stereo/dialog-warning-auth.oga
+usr/share/sounds/onyzos/stereo/message.oga usr/share/sounds/onyzos/stereo/message-new-email.oga
+usr/share/sounds/onyzos/stereo/screen-capture.oga usr/share/sounds/onyzos/stereo/camera-shutter.oga
+usr/share/icons/OnyzOS/16x16 usr/share/icons/OnyzOS-dark/16x16
+usr/share/icons/OnyzOS/scalable usr/share/icons/OnyzOS-dark/scalable
+usr/share/icons/Fluent-yellow/scalable/places/user-trash.svg usr/share/icons/OnyzOS/scalable/places/user-trash.svg
+usr/share/icons/Fluent-yellow/scalable/places/user-trash-full.svg usr/share/icons/OnyzOS/scalable/places/user-trash-full.svg
+usr/lib/systemd/user/onyzos-shutdown-guard.service usr/lib/systemd/user/default.target.wants/onyzos-shutdown-guard.service
+usr/lib/systemd/user/onyzos-shutdown-notice.service usr/lib/systemd/user/plasma-ksplash-ready.service.wants/onyzos-shutdown-notice.service
+usr/share/onyzos/xdg/taskmanagerrulesrc etc/xdg/taskmanagerrulesrc
+usr/lib/systemd/user/onyzos-camera-mic.service usr/lib/systemd/user/graphical-session.target.wants/onyzos-camera-mic.service
+usr/lib/systemd/user/onyzos-panic-key.service usr/lib/systemd/user/plasma-workspace.target.wants/onyzos-panic-key.service
+usr/lib/systemd/user/onyzos-panic-key.path usr/lib/systemd/user/plasma-workspace.target.wants/onyzos-panic-key.path
+usr/lib/systemd/user/onyzos-logout-sound.service usr/lib/systemd/user/graphical-session.target.wants/onyzos-logout-sound.service

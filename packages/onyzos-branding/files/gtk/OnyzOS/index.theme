@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Onyz OS
+Comment=Onyz OS controls and window buttons for GTK apps
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=OnyzOS
+IconTheme=OnyzOS
+CursorTheme=Breeze_Light

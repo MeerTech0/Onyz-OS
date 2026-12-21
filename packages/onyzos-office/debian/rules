@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	dh_auto_configure -- -Wno-dev -DCMAKE_BUILD_TYPE=Release
+
+# Everything goes in onyzos-office, the shared part, except each app's
+# launcher, Store listing and its own LibreOffice settings: those are the
+# app's own package, so Write, Tables and Slides can be removed one at a
+# time.
+L = usr/share/onyzos/launchers
+R = usr/lib/libreoffice/share/registry
+M = usr/share/metainfo
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/onyzos-office
+	mkdir -p debian/onyzos-write/$(L) debian/onyzos-tables/$(L) debian/onyzos-slides/$(L)
+	mkdir -p debian/onyzos-write/$(R) debian/onyzos-tables/$(R) debian/onyzos-slides/$(R)
+	mv debian/onyzos-office/$(R)/onyzos-write.xcd debian/onyzos-write/$(R)/
+	mv debian/onyzos-office/$(R)/onyzos-tables.xcd debian/onyzos-tables/$(R)/
+	mv debian/onyzos-office/$(R)/onyzos-slides.xcd debian/onyzos-slides/$(R)/
+	mv debian/onyzos-office/$(L)/libreoffice-writer.desktop debian/onyzos-write/$(L)/
+	mv debian/onyzos-office/$(L)/libreoffice-calc.desktop debian/onyzos-tables/$(L)/
+	mv debian/onyzos-office/$(L)/libreoffice-impress.desktop debian/onyzos-slides/$(L)/
+	rmdir debian/onyzos-office/$(L)
+	mkdir -p debian/onyzos-write/$(M) debian/onyzos-tables/$(M) debian/onyzos-slides/$(M)
+	mv debian/onyzos-office/$(M)/org.onyzos.write.metainfo.xml debian/onyzos-write/$(M)/
+	mv debian/onyzos-office/$(M)/org.onyzos.tables.metainfo.xml debian/onyzos-tables/$(M)/
+	mv debian/onyzos-office/$(M)/org.onyzos.slides.metainfo.xml debian/onyzos-slides/$(M)/
+	rmdir debian/onyzos-office/$(M)
+
+# Started by postinst once dpkg has finished, never during the install.
+override_dh_installsystemd:
+	dh_installsystemd --name=onyzos-office-split --no-start
+	dh_installsystemd --name=onyzos-office-slides --no-start

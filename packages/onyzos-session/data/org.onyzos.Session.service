@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.onyzos.Session
+Exec=/usr/bin/onyzos-session
+SystemdService=onyzos-session.service
