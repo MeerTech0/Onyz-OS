@@ -1,0 +1,8 @@
+[Unit]
+Description=Follow the colour scheme for older GTK apps
+ConditionUser=!@system
+
+[Path]
+PathChanged=%h/.config/gtk-3.0/settings.ini
+PathChanged=%h/.config/gtk-3.0/colors.css
+Unit=wildos-gtk2-theme.service

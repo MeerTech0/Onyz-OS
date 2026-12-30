@@ -1,0 +1,24 @@
+#!/bin/sh
+# Alt+Shift and Ctrl+Shift used to switch keyboard layouts through an XKB
+# option, which kept Ctrl+Shift+Esc and the like from working (#615).
+# Settings > Keyboard keeps them with KGlobalAccel now and moves an account
+# over when it is opened. This does the same at sign-in, for accounts that
+# never open it. Nothing to do, and nothing started, once it is moved.
+options=$(kreadconfig6 --file kxkbrc --group Layout --key Options)
+# A key sequence is four numbers on D-Bus: Alt or Ctrl with the Shift key.
+case ",$options," in
+    *,grp:alt_shift_toggle,*) keys=150994976 ;;
+    *,grp:ctrl_shift_toggle,*) keys=83886112 ;;
+    *) exit 0 ;;
+esac
+accel() {
+    busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@"
+}
+action="KDE Keyboard Layout Switcher"
+name="Switch to Next Keyboard Layout"
+accel setForeignShortcutKeys "asa(ai)" 4 "$action" "$name" "" "" 1 4 "$keys" 0 0 0 || exit 0
+# The old option goes only once the new shortcut is really there.
+accel shortcutKeys as 4 "$action" "$name" "" "" | grep -qw "$keys" || exit 0
+left=$(printf '%s\n' "$options" | tr ',' '\n' | grep -v '^grp:' | paste -sd,)
+kwriteconfig6 --file kxkbrc --group Layout --key Options "$left"
+busctl --user emit /Layouts org.kde.keyboard reloadConfig

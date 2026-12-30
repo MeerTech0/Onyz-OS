@@ -1,0 +1,13 @@
+#!/bin/sh
+# Holds back what can wait until the desktop has drawn itself, so the taskbar
+# has the processor to itself while it loads. wildos-shell leaves the mark
+# (Session::desktopReady). Six seconds at most, in case it never comes.
+mark=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/wildos-desktop-ready
+i=0
+while [ "$i" -lt 60 ]; do
+    pid=$(cat "$mark" 2>/dev/null)
+    [ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = plasmashell ] && exit 0
+    sleep 0.1
+    i=$((i + 1))
+done
+exit 0

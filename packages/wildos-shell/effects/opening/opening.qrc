@@ -1,0 +1,6 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/wildos/opening/">
+    <file alias="blur.frag">shaders/blur.frag</file>
+    <file alias="soften.frag">shaders/soften.frag</file>
+</qresource>
+</RCC>

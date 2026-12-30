@@ -1,0 +1,183 @@
+Description: The switch is drawn as the Wild OS one
+ The same drawing as in kf6-qqc2-desktop-style's patch. Plasma gives this
+ style, not that one, to KDE programs made without Qt Widgets.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: not-needed
+
+--- a/style/impl/SwitchIndicator.qml
++++ b/style/impl/SwitchIndicator.qml
+@@ -6,117 +6,85 @@
+ import QtQuick.Templates as T
+ import org.kde.kirigami as Kirigami
+ 
+-import "." as Impl
+-
++// The Wild OS switch (Toggle.qml in WildOS.UI): 42 by 24 with 7px corners and
++// a 15px block with 4px corners.
+ Item {
+-    id: root
+-
+-    property T.AbstractButton control: root.parent
+-    property bool mirrored: control.mirrored
++    id: indicator
+     readonly property bool controlHasContent: control.contentItem && control.contentItem.width > 0
+ 
+-    implicitWidth: implicitHeight*2
+-    implicitHeight: Impl.Units.inlineControlHeight
++    implicitWidth: 42
++    implicitHeight: 24
+ 
+-    x: controlHasContent ? (root.mirrored ? control.width - width - control.rightPadding : control.leftPadding) : control.leftPadding + (control.availableWidth - width) / 2
++    property T.AbstractButton control: indicator.parent
++    property bool mirrored: control.mirrored
++
++    x: controlHasContent ? (mirrored ? control.width - width - control.rightPadding : control.leftPadding) : control.leftPadding + (control.availableWidth - width) / 2
+     y: control.topPadding + (control.availableHeight - height) / 2
+ 
++    readonly property bool lit: control.hovered && control.enabled
++    readonly property color accent: Kirigami.Theme.highlightColor
++    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
++
+     Kirigami.Theme.colorSet: Kirigami.Theme.Button
+     Kirigami.Theme.inherit: false
+ 
+     Rectangle {
+-        id: background
+-        anchors {
+-            fill: parent
+-            margins: Math.floor(parent.height / 6)
+-        }
+-        radius: height / 2
+-        color: Kirigami.Theme.backgroundColor
+-        border {
+-            width: Impl.Units.smallBorder
+-            color: Impl.Theme.separatorColor()
++        id: track
++        anchors.fill: parent
++        radius: 7
++        color: indicator.control.checked && !indicator.control.enabled ? Qt.alpha(Kirigami.Theme.textColor, 0.3)
++            : indicator.control.checked
++            ? (indicator.control.down ? Qt.darker(indicator.accent, indicator.dark ? 1.08 : 1.18)
++               : indicator.lit ? (indicator.dark ? Qt.lighter(indicator.accent, 1.08) : Qt.darker(indicator.accent, 1.08))
++               : indicator.accent)
++            : Qt.alpha(Kirigami.Theme.textColor, indicator.control.down ? 0.12 : indicator.lit ? 0.08 : 0)
++        border.width: indicator.control.checked ? 0 : 1.5
++        border.color: Qt.alpha(Kirigami.Theme.textColor, indicator.dark ? 0.55 : 0.42)
++
++        Behavior on color {
++            enabled: Kirigami.Units.shortDuration > 0
++            ColorAnimation { duration: Kirigami.Units.shortDuration }
+         }
+     }
+ 
+     Rectangle {
+-        id: fillEffectRect
+-        visible: width > handle.width/2
+-        color: Kirigami.Theme.alternateBackgroundColor
+-        border {
+-            width: Impl.Units.smallBorder
+-            color: Kirigami.Theme.focusColor
+-        }
+-        radius: height/2
+-        anchors {
+-            left: background.left
+-            right: handle.horizontalCenter
+-            top: background.top
+-            bottom: background.bottom
+-        }
+-    }
+-
+-    /* For some reason, if I try to turn the handle into a reusable component
+-     * like a SliderHandle, the fillEffectRect can't anchor to the handle:
+-     * "Cannot anchor to an item that isn't a parent or sibling."
+-     * Except, it is a sibling. Even if I set `parent: root` on the fillEffectRect
+-     * and the handle, I get the error. (╯°□°）╯︵ ┻━┻
+-     */
+-    Rectangle {
+         id: handle
+-        anchors {
+-            top: parent.top
+-            bottom: parent.bottom
+-        }
+-        // It's necessary to use x position instead of anchors so that the handle position can be dragged
+-        x: Math.max(
+-            0,
+-            Math.min(
+-                parent.width - width,
+-                control.visualPosition * parent.width - (width / 2)
+-            )
+-        )
+-        width: height
+-        radius: height / 2
+-        color: Kirigami.Theme.backgroundColor
+-        border {
+-            width: Impl.Units.smallBorder
+-            color: control.down || control.visualFocus || control.hovered ?
+-                Kirigami.Theme.focusColor : Impl.Theme.separatorColor()
+-        }
+ 
+-        Behavior on border.color {
+-            enabled: control.down || control.visualFocus || control.hovered
+-            ColorAnimation {
+-                duration: Kirigami.Units.shortDuration
+-                easing.type: Easing.OutCubic
+-            }
+-        }
++        readonly property real size: indicator.control.down || indicator.lit ? 17 : 15
++        readonly property real inset: (parent.height - height) / 2
++
++        // x rather than anchors, so the block can be dragged.
++        x: inset + indicator.control.visualPosition * (parent.width - width - 2 * inset)
++        y: inset
++        width: size + (indicator.control.down ? 3 : 0)
++        height: size
++        radius: 4
++        color: indicator.control.checked ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+ 
+         Behavior on x {
+-            enabled: handle.loaded// && !Kirigami.Settings.hasTransientTouchInput
+-            // Using SmoothedAnimation because the fill effect is anchored to the handle.
+-            SmoothedAnimation {
++            enabled: !indicator.control.pressed && Kirigami.Units.shortDuration > 0
++            NumberAnimation {
+                 duration: Kirigami.Units.shortDuration
+-                //SmoothedAnimations have a hardcoded InOutQuad easing
++                easing.type: Easing.OutCubic
+             }
+         }
+-
+-        SmallBoxShadow {
+-            id: shadow
+-            opacity: control.down ? 0 : 1
+-            visible: control.enabled
+-            radius: parent.radius
+-        }
+-
+-        FocusRect {
+-            baseRadius: handle.radius
+-            visible: control.visualFocus
++        Behavior on width {
++            enabled: Kirigami.Units.shortDuration > 0
++            NumberAnimation { duration: Kirigami.Units.shortDuration }
++        }
++        Behavior on height {
++            enabled: Kirigami.Units.shortDuration > 0
++            NumberAnimation { duration: Kirigami.Units.shortDuration }
+         }
++    }
+ 
+-        // Prevents animations from running when loaded
+-        property bool loaded: false
+-        Component.onCompleted: {
+-            loaded = true
+-        }
++    Rectangle {
++        anchors.fill: parent
++        anchors.margins: -3
++        radius: 10
++        visible: indicator.control.visualFocus
++        color: "transparent"
++        border.width: 2
++        border.color: Kirigami.Theme.focusColor
+     }
+ }

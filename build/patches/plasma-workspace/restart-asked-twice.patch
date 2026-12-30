@@ -1,0 +1,46 @@
+Description: Asking for a restart twice still restarts
+ Every logoutAndReboot started the whole sign-out again. KWin answers a
+ second request to close the windows with an error, which was taken as the
+ sign-out being called off and cleared what was to happen after it. The first
+ request carried on regardless, so clicking Restart more than once signed
+ out to the sign-in screen and the PC never restarted. A request made while
+ one is under way now only changes what happens at the end.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: no
+Bug: https://github.com/wildorigins/wildos/issues/620
+
+--- a/startkde/plasma-shutdown/shutdown.cpp
++++ b/startkde/plasma-shutdown/shutdown.cpp
+@@ -41,6 +41,14 @@
+ {
+     m_shutdownType = shutdownType;
+ 
++    // KWin refuses a second closeWaylandWindows, and that refusal used to
++    // count as a cancelled logout: it cleared the type while the first
++    // request went on, so the session ended without the restart.
++    if (m_inProgress) {
++        return;
++    }
++    m_inProgress = true;
++
+     OrgKdeKSMServerInterfaceInterface ksmserverIface(QStringLiteral("org.kde.ksmserver"), QStringLiteral("/KSMServer"), QDBusConnection::sessionBus());
+     ksmserverIface.setTimeout(
+         INT32_MAX); // KSMServer closeSession can take a long time to reply, as apps may have prompts.  Value corresponds to DBUS_TIMEOUT_INFINITE
+@@ -118,6 +126,7 @@
+ void Shutdown::logoutCancelled()
+ {
+     m_shutdownType = KWorkSpace::ShutdownTypeNone;
++    m_inProgress = false;
+     qApp->quit();
+ }
+ 
+--- a/startkde/plasma-shutdown/shutdown.h
++++ b/startkde/plasma-shutdown/shutdown.h
+@@ -29,5 +29,6 @@
+     void startLogout(KWorkSpace::ShutdownType shutdownType);
+     void runShutdownScripts();
+     bool usingSystemdManagedSession();
+-    KWorkSpace::ShutdownType m_shutdownType;
++    KWorkSpace::ShutdownType m_shutdownType = KWorkSpace::ShutdownTypeNone;
++    bool m_inProgress = false;
+ };

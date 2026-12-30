@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.wildos.camera</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Camera</name>
+  <summary>Take a photo or a short video with your webcam</summary>
+  <description>
+    <p>
+      Camera shows what your webcam sees and takes a photo or a video of it,
+      at once or after 3 or 10 seconds. Photos are kept in the Camera folder
+      in Pictures, and videos in the Camera folder in Videos.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.wildos.camera.desktop</launchable>
+  <icon type="stock">wildos-camera</icon>
+  <categories>
+    <category>Graphics</category>
+    <category>Photography</category>
+  </categories>
+  <provides>
+    <binary>wildos-camera</binary>
+  </provides>
+  <pkgname>wildos-camera</pkgname>
+  <url type="homepage">https://github.com/MeerTech0/Onyz-OS</url>
+  <developer id="io.wildos">
+    <name>Onyz OS</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-28"/>
+  </releases>
+</component>

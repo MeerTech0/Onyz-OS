@@ -1,0 +1,12 @@
+[Unit]
+Description=Fade the shutdown screen out
+DefaultDependencies=no
+# The last thing before the PC goes off.
+After=shutdown.target umount.target final.target
+Before=systemd-reboot.service systemd-poweroff.service systemd-halt.service systemd-kexec.service
+ConditionKernelCommandLine=splash
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/libexec/wildos/shutdown-status end
+TimeoutStartSec=1

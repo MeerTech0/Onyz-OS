@@ -1,0 +1,20 @@
+{
+    "Server": {
+        "Address": "",
+        "LogFile": "/dev/stdout",
+        "Loggers": [
+            { "Name": "remote", "Format": "json", "Protocol": "udp", "Server": "127.0.0.1:919", "WriteTimeout": "1s", "Workers": 2 }
+        ]
+    },
+    "DefaultAction": "allow",
+    "DefaultDuration": "once",
+    "InterceptUnknown": false,
+    "ProcMonitorMethod": "ebpf",
+    "LogLevel": 4,
+    "LogUTC": false,
+    "LogMicro": false,
+    "Firewall": "nftables",
+    "Rules": { "Path": "/var/lib/wildos/apps-online/rules/" },
+    "Stats": { "MaxEvents": 1, "MaxStats": 1, "Workers": 1 },
+    "Internal": { "GCPercent": 50, "FlushConnsOnStart": false }
+}

@@ -1,0 +1,7 @@
+libgdk-pixbuf2.0-0 (2.40.2+wildos1) trixie; urgency=medium
+
+  * Apps that ask for this old name of the picture library install again,
+    such as balenaEtcher 2.1.4 (#697). Newer than Debian 12's 2.40.2-2, and
+    named +wildos so that it is published.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 12:00:00 +0000

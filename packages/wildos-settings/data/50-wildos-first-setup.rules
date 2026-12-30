@@ -1,0 +1,15 @@
+// The card that finishes what was chosen in the installer (first-setup)
+// asks root's side for each item by starting its unit. The person chose
+// these in the installer already, so the signed-in person at the PC may
+// start them without a password. The unit only does what
+// /etc/wildos/first-setup.json says, so starting it can do nothing else.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && subject.local && subject.active) {
+        var unit = action.lookup("unit") || "";
+        var verb = action.lookup("verb") || "";
+        if (/^wildos-first-setup-system@(browser|steam|anticheat)\.service$/.test(unit) &&
+                (verb == "start" || verb == "restart")) {
+            return polkit.Result.YES;
+        }
+    }
+});

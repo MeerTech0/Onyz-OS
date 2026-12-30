@@ -1,0 +1,5 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/wildos/springs/">
+    <file alias="window.frag">shaders/window.frag</file>
+</qresource>
+</RCC>

@@ -1,0 +1,36 @@
+Source: libgdk-pixbuf2.0-0
+Section: oldlibs
+Priority: optional
+Maintainer: Onyz OS Developers <dev@wildos.io>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+# As Debian 12's was: one per architecture, so an amd64 app gets the amd64
+# library.
+Package: libgdk-pixbuf2.0-0
+Architecture: any
+Multi-Arch: same
+Depends:
+ ${misc:Depends},
+ libgdk-pixbuf-2.0-0,
+Description: GDK Pixbuf library (transitional package)
+ Empty. The library moved to libgdk-pixbuf-2.0-0, and Debian 13 no longer has
+ the package with the old name. Apps made for older systems still ask for it,
+ balenaEtcher up to 2.1.4 for one, and this lets them install.
+
+# On a PC where Settings had put an empty stand-in of this name in
+# (settings-update-parts), an ordinary update turns it into the real thing.
+# It does the work itself: with a Depends on the package above, PackageKit
+# refused to uninstall the app, and with a Recommends the automatic updates
+# held it back. Nothing brings it in anywhere else.
+Package: missing-part-libgdk-pixbuf2.0-0
+Architecture: any
+Depends:
+ ${misc:Depends},
+ libgdk-pixbuf-2.0-0,
+Provides:
+ libgdk-pixbuf2.0-0 (= ${binary:Version}),
+Description: GDK Pixbuf library (transitional package, in place of a stand-in)
+ Empty. The same as libgdk-pixbuf2.0-0, for a PC that had a stand-in for it
+ before Onyz OS had that package.

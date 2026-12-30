@@ -1,0 +1,7 @@
+// Include the system pc symbols under another name, then keep Left Alt from
+// turning into Meta on Shift while leaving XKB options free to replace it.
+default partial alphanumeric_keys modifier_keys
+xkb_symbols "pc105" {
+    include "wildos_pc(pc105)"
+    replace key <LALT> { [ Alt_L, Alt_L ] };
+};

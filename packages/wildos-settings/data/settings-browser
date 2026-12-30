@@ -1,0 +1,234 @@
+#!/usr/bin/python3
+"""Installs a browser from its own maker, as Brave comes from Brave: Firefox
+from Mozilla, Vivaldi, Opera and Chrome from theirs. The installer runs it in
+the new system, first-setup after the first sign-in, and Get in the Store
+through pkexec (org.wildos.settings.browser).
+
+  settings-browser install firefox|vivaldi|opera|chrome [--limit SECONDS]
+
+Only a browser named here can be asked for, from the address and signing key
+kept here. Vivaldi, Opera and Chrome add their own update source as they
+install and look after its key, so ours is only used to fetch them: two
+entries for one address with different keys make apt refuse every source.
+Firefox adds none, so its stays. Each source may only ever offer its maker's
+own packages (preferences.d).
+
+It prints what settings-steam does: "step download|install", "progress
+<0-100> [download|install]" and "failed <part> <code>" before exiting with
+that code:
+  4  the maker's download could not be reached
+  6  apt could not install it
+--limit gives up on the downloads after that long, never on the install
+itself; what was fetched is kept for the next try.
+"""
+
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+KEYS = "/usr/share/wildos/browser-keys"
+SOURCES = "/etc/apt/sources.list.d"
+PREFERENCES = "/etc/apt/preferences.d"
+
+# address, suite, component, package, the names its source may offer, and the
+# file its own package leaves in sources.list.d (none: ours stays).
+BROWSERS = {
+    "firefox": ("https://packages.mozilla.org/apt", "mozilla", "main", "firefox", "firefox firefox-* mozillavpn", None),
+    "vivaldi": ("https://repo.vivaldi.com/stable/deb/", "stable", "main", "vivaldi-stable", "vivaldi-*", "vivaldi"),
+    "opera": ("https://deb.opera.com/opera-stable/", "stable", "non-free", "opera-stable", "opera-*", "opera-stable"),
+    "chrome": ("https://dl.google.com/linux/chrome-stable/deb/", "stable", "main", "google-chrome-stable", "google-*",
+               "google-chrome"),
+}
+
+APT = ["apt-get", "-y", "-q", "-o", "APT::Status-Fd=3", "-o", "DPkg::Lock::Timeout=300",
+       "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+       "-o", "Acquire::Retries=2", "-o", "Acquire::http::Timeout=20", "-o", "Acquire::https::Timeout=20"]
+
+last_words = []
+
+
+def say(*words):
+    try:
+        print(*words, flush=True)
+    except OSError:
+        # Closing the Store must not stop dpkg halfway.
+        pass
+
+
+def fail(part, code):
+    sys.stderr.write("".join(last_words[-20:]))
+    say("failed", part, code)
+    sys.exit(code)
+
+
+def source(name, key):
+    uri, suite, component = BROWSERS[name][:3]
+    return ("Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\nArchitectures: amd64\nSigned-By: %s\n"
+            % (uri, suite, component, key))
+
+
+def preferences(name):
+    uri, names = BROWSERS[name][0], BROWSERS[name][4]
+    host = uri.split("/")[2]
+    return ("# This source is for its maker's own apps only, and never replaces a part\n# of Onyz OS.\n"
+            "Package: *\nPin: origin \"%s\"\nPin-Priority: -1\n\n"
+            "Package: %s\nPin: origin \"%s\"\nPin-Priority: 500\n" % (host, names, host))
+
+
+def write(path, text):
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(path + ".new", 0o644)
+    os.replace(path + ".new", path)
+
+
+def installed(package):
+    r = subprocess.run(["dpkg-query", "-W", "-f=${Status}", package], capture_output=True, text=True)
+    return r.returncode == 0 and r.stdout.endswith(" installed")
+
+
+def languages(environ=None, path="/etc/default/locale"):
+    """The PC's languages as Mozilla names its language packs, best first:
+    pt_BR gives pt-br then pt."""
+    text = ""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        pass
+    found = []
+    for key in ("LANGUAGE", "LANG"):
+        m = re.search(r'^%s="?([^"\n]*)' % key, text, re.M)
+        for lang in (m.group(1) if m else "").split(":"):
+            code = lang.split(".")[0].split("@")[0].replace("_", "-").lower()
+            for c in ({"nb": "nb-no", "nn": "nn-no", "sv": "sv-se"}.get(code, code), code.split("-")[0]):
+                if c and c not in found and c not in ("c", "posix"):
+                    found.append(c)
+    return found
+
+
+def language_pack(langs, offered):
+    """The one language pack to bring, or None: English is in Firefox."""
+    for lang in langs:
+        if lang in ("en", "en-us"):
+            return None
+        if "firefox-l10n-" + lang in offered:
+            return "firefox-l10n-" + lang
+        region = {"es": "es-es", "pt": "pt-pt", "nb": "nb-no", "zh": "zh-cn", "hi": "hi-in"}.get(lang)
+        if region and "firefox-l10n-" + region in offered:
+            return "firefox-l10n-" + region
+    return None
+
+
+def apt(args, low, high, until=None):
+    """apt-get with its progress spread over low to high. The exit code, or
+    124 when it was stopped for taking too long."""
+    r, w = os.pipe()
+
+    def child():
+        os.dup2(w, 3)
+        for s in (signal.SIGHUP, signal.SIGPIPE):
+            signal.signal(s, signal.SIG_IGN)
+
+    log = tempfile.TemporaryFile("w+", errors="replace")
+    p = subprocess.Popen(APT + args, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                         preexec_fn=child, close_fds=False, start_new_session=True,
+                         env=dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8"))
+    os.close(w)
+    stopped = []
+
+    def stop(*_):
+        stopped.append(True)
+        p.terminate()
+
+    if until is not None:
+        signal.signal(signal.SIGALRM, stop)
+        signal.setitimer(signal.ITIMER_REAL, max(1, until - time.monotonic()))
+    shown = -1
+    with os.fdopen(r, errors="replace") as status:
+        for line in status:
+            parts = line.split(":")
+            if parts[0] not in ("dlstatus", "pmstatus") or len(parts) < 3:
+                continue
+            try:
+                at = int(low + (high - low) * float(parts[2]) / 100)
+            except ValueError:
+                continue
+            if at > shown:
+                shown = at
+                say("progress", at, "download" if parts[0] == "dlstatus" else "install")
+    code = p.wait()
+    if until is not None:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+    log.seek(0)
+    last_words[:] = log.readlines()
+    return 124 if stopped else code
+
+
+def install(name, limit):
+    package, own = BROWSERS[name][3], BROWSERS[name][5]
+    if installed(package):
+        say("progress", 100)
+        return
+    say("step download")
+    say("progress", 0)
+    until = time.monotonic() + limit if limit else None
+    key = os.path.join(KEYS, name + ".asc")
+    ours = os.path.join(SOURCES, "wildos-" + name + ".sources")
+    write(os.path.join(PREFERENCES, "wildos-" + name + ".pref"), preferences(name))
+    work = tempfile.mkdtemp(prefix="wildos-browser.", dir="/var/tmp")
+    try:
+        # apt reads these as its own unprivileged user.
+        os.chmod(work, 0o755)
+        for f in os.listdir(SOURCES):
+            path = os.path.join(SOURCES, f)
+            # The maker's own, left from an earlier copy, would clash.
+            if path != ours and (own is None or f.rsplit(".", 1)[0] != own) and os.path.isfile(path):
+                shutil.copy(path, work)
+        write(os.path.join(work, "wildos-" + name + ".sources"), source(name, key))
+        parts = ["-o", "Dir::Etc::sourceparts=" + work]
+        code = apt(parts + ["-o", "APT::Get::List-Cleanup=0", "update"], 0, 10, until)
+        if code == 124:
+            fail("download", 4)
+        names = subprocess.run(["apt-cache"] + parts + ["pkgnames"], capture_output=True, text=True).stdout.split()
+        if package not in names:
+            fail("download", 4)
+        want = [package]
+        if name == "firefox":
+            pack = language_pack(languages(), set(names))
+            if pack:
+                want.append(pack)
+        get = parts + ["--no-remove", "install"] + want
+        if apt(["--download-only"] + get, 10, 70, until) != 0:
+            fail("download", 4)
+        say("step install")
+        if apt(get, 70, 100) != 0 or not installed(package):
+            fail("install", 6)
+        if own is None:
+            write(ours, source(name, key))
+        say("progress", 100)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def main():
+    args = sys.argv[1:]
+    limit = 0
+    if len(args) == 4 and args[2] == "--limit" and args[3].isdigit():
+        limit = int(args[3])
+        args = args[:2]
+    if len(args) != 2 or args[0] != "install" or args[1] not in BROWSERS:
+        sys.stderr.write("usage: settings-browser install %s [--limit SECONDS]\n" % "|".join(sorted(BROWSERS)))
+        return 2
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    install(args[1], limit)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

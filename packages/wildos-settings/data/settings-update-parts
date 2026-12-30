@@ -1,0 +1,147 @@
+#!/usr/bin/python3
+"""Lets apt work again beside a package that needs a part nobody has.
+
+A .deb made for another system, put on with dpkg, can name a package Debian
+does not have. apt then refuses every install and every update, and its own
+way out is to remove the app. For each such part this installs an empty
+package that says it provides it, called missing-part-NAME: the app stays
+exactly as it is, and apt has nothing left to complain about.
+
+Only for a package that did not come from Onyz OS's, Debian's or
+Kicksecure's own servers (one of theirs is put right by its next update),
+and only for a part no source has in any version. One that can be had is
+left to apt to install. One that is only too old here gets no stand-in: apt
+could then take it for the real libc6, say, and let that go; Fix a problem
+offers to remove such an app (settings-update-blockers). Each stand-in is
+marked as installed automatically, so it goes once the app does.
+
+Runs as root from settings-update-repair, with nothing to say what to do.
+Prints what it made. Exit 0 also when there was nothing to do.
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+import apt_pkg
+
+PREFIX = "missing-part-"
+OWN = {"Debian", "Debian Backports", "Onyz OS", "Kicksecure"}
+NAME = re.compile(r"[a-z0-9][a-z0-9.+-]+")
+
+
+def from_sources(version):
+    return any(not index.not_source for index, _ in version.file_list)
+
+
+def ours(version):
+    return any(not index.not_source and index.origin in OWN for index, _ in version.file_list)
+
+
+def can_be_had(dep):
+    """A version of it is installed, or a source has one."""
+    for version in dep.all_targets():
+        current = version.parent_pkg.current_ver
+        if from_sources(version) or (current is not None and current.id == version.id):
+            return True
+    return False
+
+
+def lists_here(cache):
+    """Lists that were never fetched, or were cleared, make everything look
+    as if nobody had it."""
+    return any(from_sources(version) for version in cache["dpkg"].version_list)
+
+
+def stand_in_for(group):
+    """The alternative a stand-in can be made for, or None. Not one that is
+    only too old here, nor "python3:any" and the like, which an empty package
+    cannot stand in for."""
+    return next((dep for dep in group if not dep.target_pkg.version_list and NAME.fullmatch(dep.target_pkg.name)
+                 and dep.target_pkg.architecture in apt_pkg.get_architectures()), None)
+
+
+def provided(name, version, relation):
+    """The Provides entry that satisfies `name (relation version)`."""
+    if not version:
+        return name
+    # Just past the version asked for, or just short of it.
+    at = {">": version + "+0", ">>": version + "+0", "<": version + "~", "<<": version + "~"}.get(relation, version)
+    return "%s (= %s)" % (name, at)
+
+
+def missing(cache):
+    """{(part, architecture): (Provides entries, packages that need it)}"""
+    native = apt_pkg.config.find("APT::Architecture")
+    found = {}
+    for package in cache.packages:
+        installed = package.current_ver
+        if installed is None or ours(installed):
+            continue
+        for kind in ("PreDepends", "Depends"):
+            for group in installed.depends_list.get(kind, []):
+                if any(can_be_had(dep) for dep in group):
+                    continue
+                dep = stand_in_for(group)
+                if dep is None:
+                    continue
+                arch = dep.target_pkg.architecture or native
+                entries, needed_by = found.setdefault((dep.target_pkg.name, arch), (set(), set()))
+                entries.add(provided(dep.target_pkg.name, dep.target_ver, dep.comp_type))
+                needed_by.add(package.name)
+    return found
+
+
+def installed_stand_in(name):
+    """The version and Provides entries of a stand-in already here."""
+    done = subprocess.run(["dpkg-query", "-W", "-f", "${db:Status-Status}\n${Version}\n${Provides}", name], capture_output=True, text=True)
+    status, version, provides = (done.stdout.split("\n") + ["", "", ""])[:3]
+    if done.returncode != 0 or status != "installed" or not version.isdigit():
+        return 0, set()
+    return int(version), {entry.strip() for entry in provides.split(",") if entry.strip()}
+
+
+def build(folder, part, arch, native, entries, needed_by):
+    name = PREFIX + part + ("" if arch == native else "-" + arch)
+    version, before = installed_stand_in(name)
+    root = os.path.join(folder, name)
+    os.makedirs(os.path.join(root, "DEBIAN"))
+    os.chmod(root, 0o755)
+    os.chmod(os.path.join(root, "DEBIAN"), 0o755)
+    with open(os.path.join(root, "DEBIAN", "control"), "w", encoding="utf-8") as f:
+        f.write("Package: %s\nVersion: %d\nArchitecture: %s\nMaintainer: Onyz OS Developers <dev@wildos.io>\nSection: misc\nPriority: optional\n"
+                "Provides: %s\nDescription: Stands in for %s, which no software source has\n"
+                " Empty. %s asks for %s, which is not made for this system. Without\n"
+                " this package, updates and other apps could not install.\n"
+                % (name, version + 1, arch, ", ".join(sorted(entries | before)), part, ", ".join(sorted(needed_by)), part))
+    deb = root + ".deb"
+    subprocess.run(["dpkg-deb", "--root-owner-group", "-b", root, deb], check=True, stdout=subprocess.DEVNULL)
+    return "%s:%s" % (name, arch), deb
+
+
+def main():
+    apt_pkg.init()
+    cache = apt_pkg.Cache(None)
+    if not lists_here(cache):
+        print("no software lists here, so what is missing cannot be told")
+        return 0
+    found = missing(cache)
+    if not found:
+        return 0
+    native = apt_pkg.config.find("APT::Architecture")
+    with tempfile.TemporaryDirectory() as folder:
+        made = [build(folder, part, arch, native, entries, needed_by) for (part, arch), (entries, needed_by) in sorted(found.items())]
+        for (part, _), (_, needed_by) in sorted(found.items()):
+            print("%s needs %s, which no source has: %s%s stands in for it" % (", ".join(sorted(needed_by)), part, PREFIX, part))
+        done = subprocess.run(["dpkg", "-i"] + [deb for _, deb in made]).returncode
+    # Marked even after a failure: some of them may be on.
+    subprocess.run(["apt-mark", "auto"] + [name for name, _ in made], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return done
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 1:
+        print("usage: settings-update-parts", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(main())

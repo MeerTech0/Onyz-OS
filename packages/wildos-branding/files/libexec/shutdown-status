@@ -1,0 +1,78 @@
+#!/bin/sh
+# Tells the shutdown screen (plymouth/wildos/wildos.script) what it cannot
+# know itself: that the restart goes to the firmware's settings or the boot
+# menu, and, once a shutdown has gone on for four seconds, what it is waiting
+# for. Runs until the PC goes off, or the screen does.
+#
+# shutdown-status end, the last thing before the PC goes off, fades the screen
+# out. Nothing after it leaves time for a fade, so it waits for its own, and a
+# shutdown too quick to have shown the ring goes without.
+
+export LC_ALL=C
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+VARS=/sys/firmware/efi/efivars
+
+say() {
+    plymouth display-message --text="wildos:ending:$1" 2>/dev/null
+}
+
+uptime_tenths() {
+    read -r now _ </proc/uptime
+    echo "${now%.*}$(printf %.1s "${now#*.}")"
+}
+
+# An app that asked logind to wait for it and hasn't let go, or somebody's
+# session still closing. Anything else is one of the system's own services.
+program_open() {
+    systemctl list-jobs --no-legend --plain 2>/dev/null |
+        grep -qE ' (user@[1-9][0-9]{3,}\.service|session-[^ ]+\.scope) +stop +running' && return 0
+    timeout 1 busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+        org.freedesktop.login1.Manager ListInhibitors 2>/dev/null |
+        awk -F'"' '{
+            for (i = 2; i + 7 <= NF; i += 8) {
+                split($(i + 7), owner, " ")
+                if ($i ~ /shutdown/ && $(i + 6) == "delay" && owner[1] >= 1000)
+                    found = 1
+            }
+        } END { exit !found }'
+}
+
+if [ "${1:-}" = end ]; then
+    shown=$(cat /run/wildos-shutdown-shown 2>/dev/null)
+    [ -n "$shown" ] && [ $(($(uptime_tenths) - shown)) -ge 10 ] || exit 0
+    say end && sleep 0.22
+    exit 0
+fi
+
+# shutdown-splash notes when the shutdown began, which can be before this.
+began=$(cat /run/wildos-shutdown-began 2>/dev/null)
+[ -n "$began" ] || began=$(uptime_tenths)
+
+i=0
+until plymouth --ping 2>/dev/null; do
+    [ "$i" -ge 100 ] && exit 0
+    sleep 0.1
+    i=$((i + 1))
+done
+
+uptime_tenths >/run/wildos-shutdown-shown
+
+# logind keeps both requests in the firmware's own variables: bit 0 of
+# OsIndications, after four bytes of attributes, and systemd-boot's timeout.
+flags=$(od -An -tu1 -j4 -N1 "$VARS"/OsIndications-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null)
+if [ $((${flags:-0} & 1)) -eq 1 ]; then
+    say firmware
+elif [ -e "$VARS/LoaderConfigTimeoutOneShot-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f" ]; then
+    say menu
+fi
+
+said=
+while plymouth --ping 2>/dev/null; do
+    if [ $(($(uptime_tenths) - began)) -ge 40 ]; then
+        reason=slow
+        program_open && reason=program
+        [ "$reason" = "$said" ] || say "$reason"
+        said=$reason
+    fi
+    sleep 0.3
+done

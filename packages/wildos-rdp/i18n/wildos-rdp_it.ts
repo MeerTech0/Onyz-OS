@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="it">
+    <context>
+        <name>DesktopWindow</name>
+        <message>
+            <source>Leave full screen</source>
+            <translation>Esci dallo schermo intero</translation>
+        </message>
+        <message>
+            <source>Windows desktop</source>
+            <translation>Desktop di Windows</translation>
+        </message>
+    </context>
+    <context>
+        <name>Rail</name>
+        <message>
+            <source>%1 closed before it opened</source>
+            <translation>%1 si è chiuso prima di aprirsi</translation>
+        </message>
+        <message>
+            <source>It may have run into a problem. You can try opening it again.</source>
+            <translation>Potrebbe aver avuto un problema. Puoi provare ad aprirlo di nuovo.</translation>
+        </message>
+        <message>
+            <source>Windows mode</source>
+            <translation>Modalità Windows</translation>
+        </message>
+        <message>
+            <source>%1 hasn't closed</source>
+            <translation>%1 non si è chiuso</translation>
+        </message>
+        <message>
+            <source>The app</source>
+            <translation>L'app</translation>
+        </message>
+        <message>
+            <source>It has changes that aren't saved, so it's still open in the background.</source>
+            <translation>Ha modifiche non salvate, quindi è ancora aperto in background.</translation>
+        </message>
+        <message>
+            <source>Show it</source>
+            <translation>Mostra</translation>
+        </message>
+        <message>
+            <source>%1 hasn't shown its window</source>
+            <translation>%1 non ha mostrato la sua finestra</translation>
+        </message>
+        <message>
+            <source>%1 is running in Windows, but its window hasn't appeared.</source>
+            <translation>%1 è in esecuzione in Windows, ma la sua finestra non è comparsa.</translation>
+        </message>
+        <message>
+            <source>%1 hasn't opened</source>
+            <translation>%1 non si è aperto</translation>
+        </message>
+        <message>
+            <source>Windows is taking much longer than usual to start.</source>
+            <translation>Windows sta impiegando molto più del solito ad avviarsi.</translation>
+        </message>
+        <message>
+            <source>Windows has started, but it is taking much longer than usual to get ready.</source>
+            <translation>Windows si è avviato, ma sta impiegando molto più del solito a essere pronto.</translation>
+        </message>
+        <message>
+            <source>Signing in to Windows is taking much longer than usual.</source>
+            <translation>L'accesso a Windows sta richiedendo molto più del solito.</translation>
+        </message>
+        <message>
+            <source>Windows is running, but %1 hasn't started yet.</source>
+            <translation>Windows è in esecuzione, ma %1 non si è ancora avviato.</translation>
+        </message>
+        <message>
+            <source>%1 started, but its window hasn't appeared.</source>
+            <translation>%1 si è avviato, ma la sua finestra non è comparsa.</translation>
+        </message>
+        <message>
+            <source>%1 is taking much longer than usual to open.</source>
+            <translation>%1 sta impiegando molto più del solito ad aprirsi.</translation>
+        </message>
+        <message>
+            <source>Starting Windows</source>
+            <translation>Avvio di Windows</translation>
+        </message>
+        <message>
+            <source>Reconnecting to Windows</source>
+            <translation>Riconnessione a Windows</translation>
+        </message>
+        <message>
+            <source>If it starts, it will still open here. You can also try again.</source>
+            <translation>Se si avvia, si aprirà comunque qui. Puoi anche riprovare.</translation>
+        </message>
+        <message>
+            <source>%1 is already running</source>
+            <translation>%1 è già in esecuzione</translation>
+        </message>
+        <message>
+            <source>%1 is already running in Windows but isn't showing a window.</source>
+            <translation>%1 è già in esecuzione in Windows, ma non mostra alcuna finestra.</translation>
+        </message>
+        <message>
+            <source>Ending it loses anything it hasn't saved.</source>
+            <translation>Terminandolo si perde tutto ciò che non è stato salvato.</translation>
+        </message>
+        <message>
+            <source>%1 couldn't be ended</source>
+            <translation>Impossibile terminare %1</translation>
+        </message>
+        <message>
+            <source>Windows didn't end it. Shut Windows down in Settings, then try again.</source>
+            <translation>Windows non l'ha terminato. Arresta Windows in Impostazioni, poi riprova.</translation>
+        </message>
+        <message>
+            <source>Ending %1 in Windows</source>
+            <translation>Terminazione di %1 in Windows</translation>
+        </message>
+        <message>
+            <source>%1 is already running in Windows</source>
+            <translation>%1 è già in esecuzione in Windows</translation>
+        </message>
+        <message>
+            <source>Signing in</source>
+            <translation>Accesso in corso</translation>
+        </message>
+        <message>
+            <source>Opening %1</source>
+            <translation>Apertura di %1</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Annulla</translation>
+        </message>
+        <message>
+            <source>End it and open again</source>
+            <translation>Termina e riapri</translation>
+        </message>
+        <message>
+            <source>Keep waiting</source>
+            <translation>Continua ad attendere</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Riprova</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Chiudi</translation>
+        </message>
+        <message>
+            <source>Wait on the taskbar</source>
+            <translation>Attendi sulla barra delle applicazioni</translation>
+        </message>
+        <message>
+            <source>Windows is finishing its updates</source>
+            <translation>Windows sta completando gli aggiornamenti</translation>
+        </message>
+        <message>
+            <source>%1 will open when they are done</source>
+            <translation>%1 si aprirà quando saranno finiti</translation>
+        </message>
+        <message>
+            <source>%1 is taking longer than usual</source>
+            <translation>%1 sta impiegando più del solito</translation>
+        </message>
+        <message>
+            <source>Windows is installing updates</source>
+            <translation>Windows sta installando aggiornamenti</translation>
+        </message>
+        <message>
+            <source>Windows is updating %1</source>
+            <translation>Windows sta aggiornando %1</translation>
+        </message>
+        <message>
+            <source>Windows is still installing updates.</source>
+            <translation>Windows sta ancora installando aggiornamenti.</translation>
+        </message>
+        <message>
+            <source>Windows is still updating %1.</source>
+            <translation>Windows sta ancora aggiornando %1.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RailWindow</name>
+        <message>
+            <source>Windows isn't responding. Reconnecting...</source>
+            <translation>Windows non risponde. Riconnessione...</translation>
+        </message>
+    </context>
+</TS>

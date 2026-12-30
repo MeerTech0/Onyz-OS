@@ -1,0 +1,81 @@
+Description: Open a phone once USBGuard has let it through
+ A phone was only tried at the moment it was plugged in. One that USBGuard
+ blocks until someone allows it could not be opened then, and was not tried
+ again, so its folder stayed empty.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: no
+
+--- a/mtp/kiod_module/kmtpd.cpp
++++ b/mtp/kiod_module/kmtpd.cpp
+@@ -13,6 +13,8 @@
+ 
+ #include <QDBusConnection>
+ #include <QDebug>
++#include <QFile>
++#include <QTimer>
+ 
+ #include <KDirNotify>
+ #include <KPluginFactory>
+@@ -25,6 +27,17 @@
+ 
+ using namespace std::chrono_literals;
+ 
++namespace
++{
++// One of the kernel's files about a USB device, empty when it has gone.
++QByteArray usbAttribute(const QString &udi, const char *name)
++{
++    static const QString prefix = QStringLiteral("/org/kde/solid/udev");
++    QFile file((udi.startsWith(prefix) ? udi.mid(prefix.size()) : udi) + QLatin1Char('/') + QLatin1String(name));
++    return file.open(QIODevice::ReadOnly) ? file.read(32).trimmed() : QByteArray();
++}
++}
++
+ K_PLUGIN_CLASS_WITH_JSON(KMTPd, "kmtpd.json")
+ 
+ KMTPd::KMTPd(QObject *parent, const QList<QVariant> &parameters)
+@@ -59,8 +72,34 @@
+     return QStringLiteral(LIBMTP_VERSION_STRING);
+ }
+ 
++// A device USBGuard is holding back can't be opened, and nothing is said when
++// it is allowed. Looked at until then, or until it is unplugged, which the
++// number the kernel gave it tells from another plugged into the same port.
++void KMTPd::checkOnceAllowed(const QString &udi, const QString &devnum)
++{
++    QTimer::singleShot(1s, this, [this, udi, devnum] {
++        if (QString::fromLatin1(usbAttribute(udi, "devnum")) != devnum) {
++            return;
++        }
++        if (usbAttribute(udi, "authorized") == "0") {
++            checkOnceAllowed(udi, devnum);
++            return;
++        }
++        // Its interfaces are set up in the moment after it is allowed.
++        QTimer::singleShot(500ms, this, [this, udi, devnum] {
++            if (QString::fromLatin1(usbAttribute(udi, "devnum")) == devnum) {
++                deviceAdded(udi);
++            }
++        });
++    });
++}
++
+ void KMTPd::checkDevice(const Solid::Device &solidDevice)
+ {
++    if (usbAttribute(solidDevice.udi(), "authorized") == "0") {
++        checkOnceAllowed(solidDevice.udi(), QString::fromLatin1(usbAttribute(solidDevice.udi(), "devnum")));
++        return;
++    }
+     if (!deviceFromUdi(solidDevice.udi())) {
+         qCDebug(LOG_KIOD_KMTPD) << "new device, getting raw devices";
+ 
+--- a/mtp/kiod_module/kmtpd.h
++++ b/mtp/kiod_module/kmtpd.h
+@@ -29,6 +29,7 @@
+ 
+ private:
+     void checkDevice(const Solid::Device &solidDevice);
++    void checkOnceAllowed(const QString &udi, const QString &devnum);
+     MTPDevice *deviceFromUdi(const QString &udi) const;
+ 
+     QList<MTPDevice *> m_devices;

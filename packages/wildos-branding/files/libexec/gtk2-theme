@@ -1,0 +1,42 @@
+#!/bin/sh
+# Keeps GTK 2 apps (Lazarus and other older ones) on the light or dark half
+# of the Onyz OS theme, with the accent for what is selected. KDE only does
+# this for its own Breeze theme, and GTK 2 can't be told by the theme
+# itself, but it looks in ~/.themes first, so each account gets a small file
+# there. An app shows the change the next time it opens.
+
+set -u
+
+gtk3=${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0
+theme=/usr/share/themes/WildOS/gtk-2.0
+mine=$HOME/.themes/WildOS/gtk-2.0/gtkrc
+mark='# Written by Onyz OS (gtk2-theme).'
+
+# KDE writes its files one after another when the scheme changes.
+sleep 0.5
+
+# Someone's own file is left alone.
+if [ -e "$mine" ] && [ "$(head -n 1 "$mine")" != "$mark" ]; then
+    exit 0
+fi
+
+look=light
+if grep -qiE '^gtk-application-prefer-dark-theme *= *(true|1)' "$gtk3/settings.ini" 2>/dev/null; then
+    look=dark
+fi
+
+colour() {
+    sed -nE "s/^@define-color $1 (#[0-9a-fA-F]{6});.*/\1/p" "$gtk3/colors.css" 2>/dev/null | head -n 1
+}
+back=$(colour theme_selected_bg_color_breeze)
+ink=$(colour theme_selected_fg_color_breeze)
+
+mkdir -p "${mine%/*}" || exit 0
+{
+    echo "$mark"
+    # The colours have to be right before the widgets are read, so this is
+    # the theme's own file with the selection swapped, not one on top of it.
+    sed -E -e "s|^include \"widgets/|include \"$theme/$look/widgets/|" \
+        ${back:+-e "s/(\"selected_bg_color:)#[0-9a-f]+/\1$back/"} \
+        ${ink:+-e "s/(\"selected_fg_color:)#[0-9a-f]+/\1$ink/"} "$theme/$look/gtkrc"
+} > "$mine.new" && mv "$mine.new" "$mine"

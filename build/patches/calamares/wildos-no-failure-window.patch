@@ -1,0 +1,43 @@
+Description: The installer's last page says what went wrong, not a window
+ A failed install opened a window with the error over the page that already
+ shows it, and closing that window ended the installer, so its Open the log
+ and Start over could not be used.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: not-needed
+
+--- a/src/libcalamaresui/ViewManager.cpp
++++ b/src/libcalamaresui/ViewManager.cpp
+@@ -158,32 +158,7 @@
+     cDebug() << Logger::SubEntry << "- message:" << message;
+     cDebug() << Logger::SubEntry << "- details:" << Logger::NoQuote << details;
+ 
+-    QString heading = Calamares::Settings::instance()->isSetupMode() ? tr( "Setup Failed", "@title" )
+-                                                                     : tr( "Installation Failed", "@title" );
+-
+-    ErrorDialog* errorDialog = new ErrorDialog();
+-    errorDialog->setWindowTitle( tr( "Error", "@title" ) );
+-    errorDialog->setHeading( "<strong>" + heading + "</strong>" );
+-    errorDialog->setInformativeText( message );
+-    errorDialog->setShouldOfferWebPaste( Calamares::Branding::instance()->uploadServer() );
+-    errorDialog->setDetails( details );
+-    errorDialog->show();
+-
+-    cDebug() << "Calamares will quit when the dialog closes.";
+-    connect( errorDialog,
+-             &QDialog::finished,
+-             [ errorDialog ]( int result )
+-             {
+-                 if ( result == QDialog::Accepted && errorDialog->shouldOfferWebPaste() )
+-                 {
+-                     Calamares::Paste::doLogUploadUI( errorDialog );
+-                 }
+-#if QT_VERSION < QT_VERSION_CHECK( 6, 0, 0 )
+-                 QApplication::quit();
+-#else
+-                 QApplication::exit( EXIT_SUCCESS );
+-#endif
+-             } );
++    // Shown by the last page, which this same signal brings up.
+ }
+ 
+ void

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Keyboard layout keys
+Exec=/usr/libexec/wildos/layout-keys
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

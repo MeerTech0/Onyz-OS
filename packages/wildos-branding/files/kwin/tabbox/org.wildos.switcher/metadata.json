@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "dev@wildos.io",
+                "Name": "Onyz OS"
+            }
+        ],
+        "Description": "Live window previews on dark glass, as drawn in the Onyz OS Design System",
+        "Icon": "preferences-system-windows-switcher-thumbnail-grid",
+        "Id": "org.wildos.switcher",
+        "License": "GPL-3.0-or-later",
+        "Name": "Onyz OS",
+        "Version": "0.1.0",
+        "Website": "https://github.com/MeerTech0/Onyz-OS"
+    },
+    "X-Plasma-API": "declarativeappletscript"
+}

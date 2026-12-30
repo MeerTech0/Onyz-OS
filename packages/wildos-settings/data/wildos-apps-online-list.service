@@ -1,0 +1,17 @@
+[Unit]
+Description=Keep the list of apps that have been online
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/wildos/settings-apps-online watch
+Restart=always
+RestartSec=5
+RuntimeDirectory=wildos/apps-online
+StateDirectory=wildos/apps-online
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX

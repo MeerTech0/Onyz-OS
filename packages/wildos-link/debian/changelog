@@ -1,0 +1,83 @@
+wildos-link (0.1.9) trixie; urgency=medium
+
+  * A call answered from the PC on an Android phone says it is on the phone,
+    where the sound is.
+  * Copy code on a one-time code from your phone copies just the code, not the
+    whole message. It stays up for 30 seconds, and codes that arrive in any
+    other app's notification offer it too.
+  * Hang up stays on the computer after a call answered there connects.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 15:20:46 +0000
+
+wildos-link (0.1.8) trixie; urgency=medium
+
+  * Shared clipboard works between linked devices: it asked a clipboard
+    service that Onyz OS does not run. It now goes through the clipboard
+    panel, with clipboard history on or off. Copy on notifications from a
+    phone works too.
+  * Passwords, codes, files, pictures and texts over 512 KB stay on the PC.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 16:23:08 +0000
+
+wildos-link (0.1.7) trixie; urgency=medium
+
+  * Two PCs link when Link is pressed on both at the same moment. One that
+    did not answer can be tried again, and is said to be out of reach. Trying
+    again shows the PCs nearby.
+  * Looking for PCs leaves out Docker's and virtual machines' own networks.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 14:16:19 +0000
+
+wildos-link (0.1.6) trixie; urgency=medium
+
+  * Phone notifications, the phone in Files and the Share menu are in your
+    language.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 11:00:56 +0000
+
+wildos-link (0.1.5) trixie; urgency=medium
+
+  * Links two Onyz OS PCs the way a phone links: find each other on a Home
+    network, confirm the same six-digit code. Shared clipboard with a
+    "Copied on" notice, files between linked devices, and files from
+    unlinked PCs nearby after you accept.
+  * Mirrored folders: a folder stays the same on your linked PCs, device
+    to device on Home networks, with both copies kept when both change.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 10 Dec 2026 17:35:20 +0000
+
+wildos-link (0.1.4) trixie; urgency=medium
+
+  * Plugging in a Onyz OS phone no longer brings up "Wired connection 2"
+    failing with the network unavailable: the phone's USB network gets its
+    own profile that waits for the phone and never takes over the PC's
+    internet. Pairing over the cable finds the phone's network again.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 02 Dec 2026 18:03:22 +0000
+
+wildos-link (0.1.3) trixie; urgency=medium
+
+  * The phone's signal and a small picture of its screen reach the Phone
+    widget.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 02 Dec 2026 15:21:39 +0000
+
+wildos-link (0.1.2) trixie; urgency=medium
+
+  * Phone link no longer asks for the wallet password after signing in with
+    a fingerprint. Its keys are kept in files only you can read.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 01 Dec 2026 17:10:26 +0000
+
+wildos-link (0.1.1) trixie; urgency=medium
+
+  * Pairing without a cable: the computer in pairing mode advertises over
+    Bluetooth LE and the phone finds it and connects over the network.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 01 Dec 2026 16:30:00 +0000
+
+wildos-link (0.1.0) trixie; urgency=medium
+
+  * First version.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 28 Nov 2026 16:38:46 +0000

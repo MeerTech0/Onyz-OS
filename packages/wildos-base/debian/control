@@ -1,0 +1,37 @@
+Source: wildos-base
+Section: metapackages
+Priority: optional
+Maintainer: Onyz OS Developers <dev@wildos.io>
+Build-Depends: debhelper-compat (= 13), tzdata
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: wildos-base
+Architecture: all
+Depends:
+ ${misc:Depends},
+ kicksecure-baremetal-cli,
+ security-misc-desktop,
+ network-manager,
+ sudo,
+# trixie dropped login from the essential set, so the image build no longer
+# brings it in, and without it the text consoles can never sign anyone in.
+ login,
+# mount.ntfs3 hands hibernated Windows drives to it, and asks it whether a
+# drive is hibernated.
+ ntfs-3g,
+ polkitd,
+ locales,
+ systemd-zram-generator,
+ systemd-oomd,
+ systemd-timesyncd,
+# Tells the kernel the Wi-Fi country (wifi-country), whose rules come from
+# wireless-regdb.
+ iw,
+ wireless-regdb,
+ tzdata,
+ wildos-zlib-ng,
+Description: Onyz OS base system
+ Identity and security layer of Onyz OS. Pulls in the Kicksecure hardening
+ packages (kernel and sysctl hardening, AppArmor profiles, secure time sync,
+ USB device control, RAM wipe on shutdown) and marks the system as Onyz OS.

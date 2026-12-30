@@ -1,0 +1,52 @@
+Description: A second KWin that quits leaves the desktop's shortcuts alone
+ KWin registers its shortcuts by name, and a second one started inside the
+ session, in a window or for a test, registers the same names. When it quit
+ it marked them all as gone, so Alt+Tab, Win+Tab and every other window
+ shortcut stopped until the next sign-in (wildos#518). They belong to the
+ KWin that runs the shortcut service.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: no
+
+--- a/src/kglobalaccel.cpp
++++ b/src/kglobalaccel.cpp
+@@ -15,6 +15,9 @@
+ #include <memory>
+ 
+ #include <QAction>
++#include <QCoreApplication>
++#include <QDBusConnection>
++#include <QDBusConnectionInterface>
+ #include <QDBusMessage>
+ #include <QDBusMetaType>
+ #include <QGuiApplication>
+@@ -225,6 +228,21 @@
+     return true;
+ }
+ 
++// A KWin started inside the session has the same shortcuts by name as the one
++// that runs the shortcut service, which goes on using them after it.
++static bool isGuestKWin()
++{
++    if (QCoreApplication::applicationName() != QLatin1String("kwin")) {
++        return false;
++    }
++    const QDBusConnection bus = QDBusConnection::sessionBus();
++    if (!bus.isConnected()) {
++        return false;
++    }
++    const QString owner = bus.interface()->serviceOwner(QStringLiteral("org.kde.kglobalaccel"));
++    return !owner.isEmpty() && owner != bus.baseService();
++}
++
+ void KGlobalAccelPrivate::remove(QAction *action, Removal removal)
+ {
+     if (!action || action->objectName().isEmpty()) {
+@@ -257,7 +275,7 @@
+             // If it's a session shortcut unregister it.
+             if (action->objectName().startsWith(QLatin1String("_k_session:"))) {
+                 unregister(actionId);
+-            } else {
++            } else if (!isGuestKWin()) {
+                 setInactive(actionId);
+             }
+         }

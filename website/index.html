@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07080a">
+  <title>Onyz OS — Linux privacy. Windows ease. Created by Onyz Studio</title>
+  <meta name="description" content="Onyz OS is a free, open-source, hardened Linux desktop created by Onyz Studio. Familiar Windows-style layout, Windows app support, zero tracking, and Btrfs snapshots.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Onyz OS">
+  <meta property="og:title" content="Onyz OS — Created by Onyz Studio">
+  <meta property="og:description" content="A free, hardened Linux desktop that feels like Windows and runs your real Windows programs. No account, no ads, no telemetry.">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+  <!-- Floating Glass Pill Navigation -->
+  <header class="site-nav">
+    <div class="navwrap">
+      <a href="#top" class="logopill" aria-label="Onyz OS home">
+        <img src="/assets/onyz-logo.png" alt="Onyz OS logo">
+        <span>Onyz OS</span>
+      </a>
+
+      <nav class="navpill" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#themes">Themes</a>
+        <a href="#windows-mode">Windows Mode</a>
+        <a href="#apps">Apps</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#download">Download</a>
+      </nav>
+
+      <div class="navbtns">
+        <a href="https://github.com/MeerTech0/Onyz-OS" target="_blank" rel="noopener" class="sqbtn" aria-label="GitHub repository" title="Onyz OS on GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-1.05-.01-1.9-2.78.62-3.37-1.21-3.37-1.21-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.85.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.72 0 0 .84-.28 2.75 1.05a9.35 9.35 0 015 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0022 12.26C22 6.58 17.52 2 12 2z"/></svg>
+        </a>
+        <a href="https://onyz-studio-eight.vercel.app" target="_blank" rel="noopener" class="sqbtn" aria-label="Onyz Studio" title="Created by Onyz Studio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </a>
+        <a href="#download" class="nav-cta">Get ISO</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="heroglow"></div>
+      <div class="wrap">
+        <div class="hero-inner">
+          <div class="eyebrow">
+            <span class="dot"></span>
+            Debian 13 &middot; KDE Plasma &middot; Created by Onyz Studio
+          </div>
+          <h1>
+            <span class="silvertx">Linux privacy.</span><br>
+            Windows ease.
+          </h1>
+          <p class="lead">
+            <strong>Onyz OS</strong> is a free, open-source, hardened Linux desktop crafted by <strong>Onyz Studio</strong>.
+            Familiar from the very first boot, capable of running real Windows programs, with zero accounts, zero ads, and zero tracking.
+          </p>
+          <div class="hero-actions">
+            <a href="#download" id="heroDlBtn" class="pill white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+              Download Onyz OS ISO
+            </a>
+            <a href="https://github.com/MeerTech0/Onyz-OS" target="_blank" rel="noopener" class="pill dark">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-1.05-.01-1.9-2.78.62-3.37-1.21-3.37-1.21-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.85.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.72 0 0 .84-.28 2.75 1.05a9.35 9.35 0 015 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0022 12.26C22 6.58 17.52 2 12 2z"/></svg>
+              View Source
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span>64-bit x86_64</span>
+            <span>&middot;</span>
+            <span>GPL-3.0 Open Source</span>
+            <span>&middot;</span>
+            <span>No Telemetry</span>
+            <span>&middot;</span>
+            <span>Btrfs Snapshots</span>
+          </div>
+        </div>
+
+        <!-- Interactive Desktop Preview -->
+        <div class="desktop-stage reveal">
+          <div class="desktop-controls">
+            <span class="desk-hint">Interactive preview — click taskbar apps, Start menu, or switch theme</span>
+            <div class="desk-toggles">
+              <button class="chip active" id="themeDarkBtn" type="button">Obsidian Dark</button>
+              <button class="chip" id="themeLightBtn" type="button">Pearl Light</button>
+              <button class="chip active" data-app="files" type="button">Files</button>
+              <button class="chip" data-app="store" type="button">Store</button>
+              <button class="chip" data-app="terminal" type="button">Terminal</button>
+              <button class="chip" data-app="taskman" type="button">Task Manager</button>
+            </div>
+          </div>
+
+          <div class="monitor-frame" id="monitorFrame">
+            <img class="os-wallpaper dark" src="/assets/wallpaper-dark.jpg" alt="Onyz OS dark desktop wallpaper">
+            <img class="os-wallpaper light" src="/assets/wallpaper-light.jpg" alt="Onyz OS light desktop wallpaper">
+
+            <div class="desk-icons">
+              <button class="desk-icon" data-app="files" type="button">
+                <span class="ic-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg></span>
+                <span>Files</span>
+              </button>
+              <button class="desk-icon" data-app="store" type="button">
+                <span class="ic-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg></span>
+                <span>Onyz Store</span>
+              </button>
+              <button class="desk-icon" data-app="terminal" type="button">
+                <span class="ic-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+                <span>Terminal</span>
+              </button>
+            </div>
+
+            <div class="os-window" role="region" aria-label="Onyz OS app preview window">
+              <div class="os-titlebar">
+                <div class="os-titlebar-left">
+                  <img src="/assets/onyz-logo.png" alt="" style="width:16px;height:16px;object-fit:contain;">
+                  <span id="osWinTitle">Onyz Files — Home</span>
+                </div>
+                <div class="os-win-btns">
+                  <span></span>
+                  <span></span>
+                  <span class="close"></span>
+                </div>
+              </div>
+              <div class="os-win-body" id="osWinBody"></div>
+            </div>
+
+            <!-- Start Menu -->
+            <div class="start-menu" id="startMenu">
+              <div class="start-search">Search apps, files, and settings…</div>
+              <div class="start-grid">
+                <button class="start-app" data-app="files" type="button"><span class="start-dot">F</span>Files</button>
+                <button class="start-app" data-app="store" type="button"><span class="start-dot">S</span>Store</button>
+                <button class="start-app" data-app="terminal" type="button"><span class="start-dot">&gt;_</span>Terminal</button>
+                <button class="start-app" data-app="taskman" type="button"><span class="start-dot">TM</span>Tasks</button>
+                <button class="start-app" data-app="store" type="button"><span class="start-dot">W</span>WinMode</button>
+                <button class="start-app" data-app="files" type="button"><span class="start-dot">O</span>Office</button>
+                <button class="start-app" data-app="store" type="button"><span class="start-dot">G</span>Games</button>
+                <button class="start-app" data-app="taskman" type="button"><span class="start-dot">B</span>Backup</button>
+              </div>
+              <div class="start-foot">
+                <span>Onyz OS &middot; Created by Onyz Studio</span>
+                <span>Local Account</span>
+              </div>
+            </div>
+
+            <!-- Taskbar -->
+            <div class="os-taskbar">
+              <div class="tb-left">24°C &middot; Clear</div>
+              <div class="tb-center">
+                <button class="tb-btn" id="startBtn" type="button" title="Start Menu" aria-label="Open Start Menu">
+                  <img src="/assets/onyz-logo.png" alt="Start">
+                </button>
+                <button class="tb-btn active" data-app="files" type="button" title="Onyz Files" aria-label="Onyz Files">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+                </button>
+                <button class="tb-btn" data-app="store" type="button" title="Onyz Store" aria-label="Onyz Store">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6z"/><path d="M3 6h18"/></svg>
+                </button>
+                <button class="tb-btn" data-app="terminal" type="button" title="Terminal" aria-label="Terminal">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                </button>
+                <button class="tb-btn" data-app="taskman" type="button" title="Task Manager" aria-label="Task Manager">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                </button>
+              </div>
+              <div class="tb-right">
+                <div id="tbTime">12:00</div>
+                <div id="tbDate">Onyz OS</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Familiar Desktop -->
+    <section class="section alt" id="features">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="kicker">Familiar by design</div>
+          <h2>If you can use Windows, you can use Onyz OS</h2>
+          <p>Built on rock-solid Debian 13 (Trixie) and tuned KDE Plasma, Onyz OS removes the learning curve while keeping every advantage of open-source Linux.</p>
+        </div>
+
+        <div class="grid-3 reveal">
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+            <h3>Start menu &amp; centered taskbar</h3>
+            <p>Instant search, pinned apps, left or centered alignment, taskbar previews, and crisp window snapping that works the way your muscle memory expects.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <h3>Hardened privacy &amp; security</h3>
+            <p>Zero telemetry, AppArmor sandboxing, LUKS2 full-disk encryption support, Secure Boot compatibility, and strict permissions out of the box.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></div>
+            <h3>Updates you can undo</h3>
+            <p>Every update creates an automatic Btrfs restore point. Roll back your whole system or restore a single file from yesterday in seconds.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+            <h3>Windows Mode built in</h3>
+            <p>Keep the Windows apps you still rely on. Run a licensed Windows 11 Pro environment seamlessly so apps open like native windows on your Onyz desktop.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+            <h3>Opens Office &amp; PDF files</h3>
+            <p>Pre-configured productivity suite opens Word (.docx), Excel (.xlsx), PowerPoint (.pptx), and PDF documents cleanly without paid subscriptions.</p>
+          </div>
+          <div class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg></div>
+            <h3>Fast, and built for games</h3>
+            <p>Unified gaming launcher bringing together Steam, Heroic, Lutris, and Proton with low idle RAM usage and modern Wayland performance.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Themes -->
+    <section class="section" id="themes">
+      <div class="wrap">
+        <div class="section-head center reveal">
+          <div class="kicker">Personalize effortlessly</div>
+          <h2>Change how it looks</h2>
+          <p>Switch instantly between Onyz Obsidian Dark and Pearl Light with matching frosted glass surfaces, icons, and custom wallpapers crafted by Onyz Studio.</p>
+        </div>
+        <div class="theme-showcase reveal">
+          <div class="wall-card">
+            <img src="/assets/wallpaper-dark.jpg" alt="Onyz OS Obsidian Dark wallpaper">
+            <div class="wall-card-cap">
+              <strong>Obsidian Dark</strong>
+              <span>Default desktop &middot; 16:9</span>
+            </div>
+          </div>
+          <div class="wall-card">
+            <img src="/assets/wallpaper-light.jpg" alt="Onyz OS Pearl Light wallpaper">
+            <div class="wall-card-cap">
+              <strong>Pearl Light</strong>
+              <span>Daylight edition &middot; 16:9</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Windows Mode -->
+    <section class="section alt" id="windows-mode">
+      <div class="wrap">
+        <div class="split reveal">
+          <div>
+            <div class="kicker">No compromises</div>
+            <h2 style="font-size:clamp(1.9rem,3.6vw,2.8rem);letter-spacing:-0.03em;line-height:1.12;margin-bottom:16px;">Keep your Windows programs</h2>
+            <p style="color:var(--tx-muted);font-size:1.02rem;line-height:1.7;">
+              Switching operating systems shouldn't lock you out of software you already use. Onyz OS pairs native Linux apps with Proton compatibility and an optional Windows Mode that integrates seamlessly into your desktop.
+            </p>
+            <ul class="checklist">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Run licensed Windows 11 Pro apps right beside native Onyz OS windows</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Familiar shortcuts including Win+R Run box, Ctrl+Shift+Esc Task Manager, and Alt+Tab previews</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>Shared clipboard and folders between your desktop and Windows apps</li>
+            </ul>
+            <p style="margin-top:16px;font-size:12.5px;color:var(--tx-dim);">Note: Windows Mode requires hardware virtualization and your own licensed copy of Windows 11 Pro.</p>
+          </div>
+          <div class="split-panel">
+            <div class="kicker" style="margin-bottom:10px;">Compatible stack</div>
+            <h3 style="font-size:1.3rem;margin-bottom:10px;">Everything in one clean system</h3>
+            <p style="font-size:0.93rem;color:var(--tx-muted);line-height:1.65;">
+              Run Linux native binaries, sandboxed Flatpaks, Steam/Proton games, and Windows applications from the same Start menu and taskbar.
+            </p>
+            <div class="badge-row">
+              <span class="badge">Debian 13 (Trixie)</span>
+              <span class="badge">KDE Plasma</span>
+              <span class="badge">Wayland</span>
+              <span class="badge">AppArmor</span>
+              <span class="badge">Btrfs</span>
+              <span class="badge">LUKS2</span>
+              <span class="badge">Flatpak</span>
+              <span class="badge">Proton</span>
+              <span class="badge">Steam</span>
+              <span class="badge">Heroic</span>
+              <span class="badge">Lutris</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Apps -->
+    <section class="section" id="apps">
+      <div class="wrap">
+        <div class="section-head center reveal">
+          <div class="kicker">Ready on day one</div>
+          <h2>Curated suite of Onyz OS apps</h2>
+          <p>Clean, fast, distraction-free desktop apps tailored to feel unified across the entire system.</p>
+        </div>
+        <div class="app-grid reveal">
+          <div class="app-tile"><strong>Onyz Files</strong><span>Modern file manager with tabs &amp; snapshots</span></div>
+          <div class="app-tile"><strong>Onyz Store</strong><span>Install native, Flatpak &amp; dev apps fast</span></div>
+          <div class="app-tile"><strong>Onyz Office</strong><span>Word, Excel, PowerPoint compatible</span></div>
+          <div class="app-tile"><strong>Onyz PDF</strong><span>Fast viewer, annotations &amp; search</span></div>
+          <div class="app-tile"><strong>Onyz Mail</strong><span>Unified email without ad tracking</span></div>
+          <div class="app-tile"><strong>Onyz Notes</strong><span>Lightweight local notes &amp; markdown</span></div>
+          <div class="app-tile"><strong>Onyz Remote</strong><span>Remote Desktop (RDP) &amp; SSH in one</span></div>
+          <div class="app-tile"><strong>Onyz Backup</strong><span>Scheduled backups &amp; restore points</span></div>
+          <div class="app-tile"><strong>Onyz Games</strong><span>Steam, Heroic &amp; Lutris unified hub</span></div>
+          <div class="app-tile"><strong>Onyz Capture</strong><span>Screenshots &amp; smooth screen recording</span></div>
+          <div class="app-tile"><strong>Onyz Task Manager</strong><span>Live CPU, RAM, GPU &amp; app controls</span></div>
+          <div class="app-tile"><strong>Onyz Terminal</strong><span>Fast modern shell for power users</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy & Recovery -->
+    <section class="section alt" id="privacy">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="kicker">You own your PC</div>
+          <h2>No account, no tracking, no forced restarts</h2>
+          <p>Onyz OS belongs entirely to you — no cloud sign-in required, no background telemetry, and full rollback safety if anything goes wrong.</p>
+        </div>
+        <div class="grid-3 reveal">
+          <div class="card">
+            <h3>Zero telemetry</h3>
+            <p>No advertising IDs, no usage profiling, no forced online accounts. Set up your PC offline with a local username and password.</p>
+          </div>
+          <div class="card">
+            <h3>AppArmor &amp; encryption</h3>
+            <p>Built-in kernel hardening, optional full-disk LUKS2 encryption during setup, and Secure Boot compatibility out of the box.</p>
+          </div>
+          <div class="card">
+            <h3>Instant file &amp; OS recovery</h3>
+            <p>Btrfs snapshots let you roll back system updates from the boot menu or pull back an overwritten file without hunting for external drives.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="section" id="download">
+      <div class="wrap">
+        <div class="section-head center reveal">
+          <div class="kicker">Get Onyz OS</div>
+          <h2>Download the bootable ISO</h2>
+          <p>Flash to an 8 GB or larger USB drive, try Onyz OS live without touching your files, and install whenever you are ready.</p>
+        </div>
+
+        <div class="dl-grid reveal">
+          <div class="dl-main">
+            <div class="dl-status" id="dlStatus">
+              <span class="dot"></span>
+              <span id="dlStatusText">Checking latest GitHub release…</span>
+            </div>
+            <h3 id="dlTitle">Onyz OS Desktop (64-bit)</h3>
+            <p>Bootable Debian 13 (Trixie) + KDE Plasma live ISO image published via GitHub Releases from the official Onyz OS repository.</p>
+
+            <div class="dl-actions">
+              <a href="https://github.com/MeerTech0/Onyz-OS/releases" id="dlPrimaryBtn" class="pill white" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+                Download ISO from GitHub
+              </a>
+              <a href="https://github.com/MeerTech0/Onyz-OS/releases" id="dlShaBtn" class="pill dark" target="_blank" rel="noopener" style="display:none;">
+                SHA-256 Checksum
+              </a>
+              <a href="https://github.com/MeerTech0/Onyz-OS" class="pill dark" target="_blank" rel="noopener">
+                Build Source Code
+              </a>
+            </div>
+
+            <div class="dl-meta">
+              <div class="dl-meta-item">
+                <label>Version</label>
+                <span id="dlVersion">v0.1.0-onyz</span>
+              </div>
+              <div class="dl-meta-item">
+                <label>Size</label>
+                <span id="dlSize">~2.3 GB</span>
+              </div>
+              <div class="dl-meta-item">
+                <label>Published</label>
+                <span id="dlDate">Latest Release</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dl-side">
+            <div class="card" style="padding:24px;">
+              <h3 style="margin-bottom:12px;">System Requirements</h3>
+              <ul class="req-list">
+                <li><span>Architecture</span><strong>64-bit x86_64</strong></li>
+                <li><span>Minimum RAM</span><strong>4 GB</strong></li>
+                <li><span>Recommended RAM</span><strong>8 GB+</strong></li>
+                <li><span>Disk Space</span><strong>40 GB+ free</strong></li>
+                <li><span>USB Drive</span><strong>8 GB or larger</strong></li>
+                <li><span>Windows Mode</span><strong>VT-x / AMD-V</strong></li>
+              </ul>
+            </div>
+
+            <div class="card" style="padding:24px;">
+              <h3 style="margin-bottom:6px;">Build ISO from Source</h3>
+              <p style="font-size:12.5px;color:var(--tx-dim);">Requires Docker Desktop (WSL 2 on Windows) or Linux.</p>
+              <div class="code-block">
+                <code id="buildCmd">git clone https://github.com/MeerTech0/Onyz-OS.git &amp;&amp; cd Onyz-OS &amp;&amp; ./build-iso.sh</code>
+                <button class="copy-btn" data-copy="buildCmd" type="button">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="steps-grid reveal">
+          <div class="card">
+            <div class="step-num">STEP 01</div>
+            <h3>Verify your ISO</h3>
+            <p>Check the SHA-256 hash on Windows PowerShell before flashing to guarantee the download is intact.</p>
+            <div class="code-block">
+              <code id="verifyCmd">Get-FileHash .\onyz-os*.iso -Algorithm SHA256</code>
+              <button class="copy-btn" data-copy="verifyCmd" type="button">Copy</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="step-num">STEP 02</div>
+            <h3>Write to USB</h3>
+            <p>Use <strong>Rufus</strong>, <strong>Ventoy</strong>, or <strong>balenaEtcher</strong> to write the Onyz OS ISO image onto an 8 GB or larger USB flash drive.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">STEP 03</div>
+            <h3>Boot &amp; Try Live</h3>
+            <p>Restart your PC, boot from USB, and test Onyz OS live before installing to your drive with optional disk encryption.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-top">
+        <div class="foot-brand">
+          <div class="foot-brand-row">
+            <img src="/assets/onyz-logo.png" alt="Onyz OS">
+            <span>Onyz OS</span>
+          </div>
+          <p>A free, hardened Linux desktop crafted for everyday speed, privacy, and Windows ease. Created by <strong>Onyz Studio</strong>.</p>
+        </div>
+
+        <div class="foot-links">
+          <div class="foot-col">
+            <h4>Operating System</h4>
+            <a href="#features">Features</a>
+            <a href="#themes">Themes</a>
+            <a href="#windows-mode">Windows Mode</a>
+            <a href="#apps">Apps</a>
+            <a href="#download">Download ISO</a>
+          </div>
+          <div class="foot-col">
+            <h4>Onyz Studio</h4>
+            <a href="https://onyz-studio-eight.vercel.app" target="_blank" rel="noopener">Official Studio</a>
+            <a href="https://github.com/MeerTech0/Onyz-OS" target="_blank" rel="noopener">GitHub Repo</a>
+            <a href="https://github.com/MeerTech0/Onyz-OS/releases" target="_blank" rel="noopener">Releases</a>
+            <a href="https://github.com/MeerTech0" target="_blank" rel="noopener">More Projects</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot-bottom">
+        <span>&copy; 2026 Onyz OS &mdash; Created by Onyz Studio.</span>
+        <span>
+          Open source under <strong>GPL-3.0</strong>. Based on <a href="https://github.com/wildorigins/wildos" target="_blank" rel="noopener">Wild OS</a> by Wild Origins.
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

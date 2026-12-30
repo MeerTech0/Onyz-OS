@@ -1,0 +1,146 @@
+Description: The switch is drawn as the Wild OS one
+ KDE apps drew a thin round bar with a circle on it, beside Wild OS apps with
+ the squared switch of WildOS.UI (Toggle.qml). The same size, corners, block
+ and movement here, in the colours of the scheme in use.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: not-needed
+
+--- a/org.kde.desktop/private/SwitchIndicator.qml
++++ b/org.kde.desktop/private/SwitchIndicator.qml
+@@ -9,87 +9,81 @@
+ import QtQuick.Templates as T
+ import org.kde.kirigami as Kirigami
+ 
++// The Wild OS switch (Toggle.qml in WildOS.UI): 42 by 24 with 7px corners and
++// a 15px block with 4px corners.
+ Item {
+     id: indicator
+-    implicitWidth: implicitHeight * 2
+-    implicitHeight: Kirigami.Units.gridUnit
++    implicitWidth: 42
++    implicitHeight: 24
+     layer.enabled: control.opacity < 1.0
+ 
+     property T.AbstractButton control
+     property alias handle: handle
+ 
++    readonly property bool lit: control.hovered && control.enabled
++    readonly property color accent: Kirigami.Theme.highlightColor
++    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
++
+     Kirigami.Theme.colorSet: Kirigami.Theme.Button
+     Kirigami.Theme.inherit: false
+ 
+-    QtObject { // colors collected in one place so that main code remains clean and these properties are not exposed
+-        id: colorFactory
+-
+-        readonly property color switchBorderColor: indicator.control.checked ? Kirigami.Theme.highlightColor : handleBorderColor
+-
+-        readonly property color handleColor: Kirigami.Theme.backgroundColor
+-        readonly property color handleBorderColor: (indicator.control.hovered || indicator.control.visualFocus) ? Kirigami.Theme.hoverColor : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
+-
+-        function blendBackgroundWithTextColorWithRatio(factor: double): color {
+-            // blending of background color with text color for producing a border color. The usual ratios are 70:30, 80:20 and 75:25. The more the background color, the more the contrast.
+-            return Qt.tint(Kirigami.Theme.textColor, Qt.alpha(Kirigami.Theme.backgroundColor, factor))
+-        }
+-    }
+-
+     Rectangle {
+-        id: inactive
++        id: track
++        anchors.fill: parent
++        radius: 7
++        color: indicator.control.checked && !indicator.control.enabled ? Qt.alpha(Kirigami.Theme.textColor, 0.3)
++            : indicator.control.checked
++            ? (indicator.control.down ? Qt.darker(indicator.accent, indicator.dark ? 1.08 : 1.18)
++               : indicator.lit ? (indicator.dark ? Qt.lighter(indicator.accent, 1.08) : Qt.darker(indicator.accent, 1.08))
++               : indicator.accent)
++            : Qt.alpha(Kirigami.Theme.textColor, indicator.control.down ? 0.12 : indicator.lit ? 0.08 : 0)
++        border.width: indicator.control.checked ? 0 : 1.5
++        border.color: Qt.alpha(Kirigami.Theme.textColor, indicator.dark ? 0.55 : 0.42)
+ 
+-        anchors {
+-            fill: parent
+-            // margins so that the background is a bit shorter than the handle
+-            topMargin: Math.floor(parent.height / 6)
+-            bottomMargin: Math.floor(parent.height / 6)
+-        }
+-
+-        radius: Math.round(height / 2)
+-        color: colorFactory.blendBackgroundWithTextColorWithRatio(0.9)
+-        border.color: colorFactory.switchBorderColor
+-    }
+-
+-    Rectangle {
+-        anchors {
+-            left: inactive.left
+-            top: inactive.top
+-            bottom: inactive.bottom
+-            right: handle.right
++        Behavior on color {
++            enabled: Kirigami.Units.shortDuration > 0
++            ColorAnimation { duration: Kirigami.Units.shortDuration }
+         }
+-
+-        radius: inactive.radius
+-        color: Qt.alpha(Kirigami.Theme.highlightColor, 0.5)
+     }
+ 
+     Rectangle {
+         id: handle
+ 
+-        x: Math.max(0, Math.min(parent.width - width, indicator.control.visualPosition * parent.width - (width / 2)))
+-
+-        anchors {
+-            top: parent.top
+-            bottom: parent.bottom
+-        }
++        readonly property real size: indicator.control.down || indicator.lit ? 17 : 15
++        readonly property real inset: (parent.height - height) / 2
+ 
+-        width: height
+-        radius: Math.floor(width / 2)
+-        color: colorFactory.handleColor
+-        border.color: colorFactory.handleBorderColor
++        // x rather than anchors, so the block can be dragged.
++        x: inset + indicator.control.visualPosition * (parent.width - width - 2 * inset)
++        y: inset
++        width: size + (indicator.control.down ? 3 : 0)
++        height: size
++        radius: 4
++        color: indicator.control.checked ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+ 
+         Behavior on x {
+             enabled: !indicator.control.pressed && Kirigami.Units.shortDuration > 0
+-            SmoothedAnimation {
++            NumberAnimation {
+                 duration: Kirigami.Units.shortDuration
++                easing.type: Easing.OutCubic
+             }
+         }
+-
+-        Behavior on color {
++        Behavior on width {
+             enabled: Kirigami.Units.shortDuration > 0
+-            ColorAnimation {
+-                easing.type: Easing.InCubic
+-                duration: Kirigami.Units.shortDuration
+-            }
++            NumberAnimation { duration: Kirigami.Units.shortDuration }
++        }
++        Behavior on height {
++            enabled: Kirigami.Units.shortDuration > 0
++            NumberAnimation { duration: Kirigami.Units.shortDuration }
+         }
+     }
++
++    Rectangle {
++        anchors.fill: parent
++        anchors.margins: -3
++        radius: 10
++        visible: indicator.control.visualFocus
++        color: "transparent"
++        border.width: 2
++        border.color: Kirigami.Theme.focusColor
++    }
+ }

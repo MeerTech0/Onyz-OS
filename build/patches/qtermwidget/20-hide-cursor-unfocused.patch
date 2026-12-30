@@ -1,0 +1,39 @@
+Description: No cursor in a terminal that does not have focus
+
+A terminal that lost focus drew its cursor in a focused-out state: an
+outline for a block cursor and a line for a bar or underline cursor. The
+line stayed on for good, so an inactive terminal looked ready for typing
+even when another window or pane had the keyboard. It is hidden while the
+terminal does not have focus, as in Windows Terminal; focus returns it to
+the same place.
+
+Author: Wild OS Developers <dev@wildos.io>
+
+--- a/lib/TerminalDisplay.cpp
++++ b/lib/TerminalDisplay.cpp
+@@ -750,6 +750,12 @@
+                                  const QColor& /*backgroundColor*/,
+                                  bool& invertCharacterColor)
+ {
++    // An inactive terminal shows no cursor: the focused-out outline or
++    // bar otherwise stays on for good and makes it look like typing still
++    // goes there.
++    if (!hasFocus())
++        return;
++
+     QRectF cursorRect = rect;
+     cursorRect.setHeight(_fontHeight - _lineSpacing - 1);
+ 
+@@ -1329,9 +1335,9 @@
+ void TerminalDisplay::focusOutEvent(QFocusEvent*)
+ {
+     emit termLostFocus();
+-    // trigger a repaint of the cursor so that it is both visible (in case
+-    // it was hidden during blinking)
+-    // and drawn in a focused out state
++    // Trigger a repaint where the cursor was, so a cursor hidden during
++    // blinking is cleared; an unfocused terminal draws no cursor and so
++    // does not make it look as if the keys still go there.
+     _cursorBlinking = false;
+     updateCursor();
+ 

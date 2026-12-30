@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "Shows a Windows app on its way while Windows gets it ready, and opens its window out of its icon",
+        "EnabledByDefault": true,
+        "License": "GPL",
+        "Name": "Windows app opening"
+    },
+    "X-KWin-Internal": true
+}

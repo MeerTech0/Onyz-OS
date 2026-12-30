@@ -1,0 +1,975 @@
+wildos-ui (0.1.122) trixie; urgency=medium
+
+  * The opening screen is for Mail, Write, Tables and Slides.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 22:30:00 +0000
+
+wildos-ui (0.1.121) trixie; urgency=medium
+
+  * The words on a button sit in its middle; they were a pixel or two high
+    in Onyz OS's own font (#743).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 20:20:00 +0000
+
+wildos-ui (0.1.120) trixie; urgency=medium
+
+  * The springs for Mail's first screen, its empty inbox and swiping a message
+    away.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 18:45:00 +0000
+
+wildos-ui (0.1.119) trixie; urgency=medium
+
+  * Menus open as they did before: a short fade and a slide of a few pixels,
+    instead of unrolling from one edge (#743).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 17:50:00 +0000
+
+wildos-ui (0.1.118) trixie; urgency=medium
+
+  * The session splash can ask for the picture behind the sign-in screen:
+    the lock screen's if one was chosen, otherwise the desktop background.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 16:25:00 +0000
+
+wildos-ui (0.1.117) trixie; urgency=medium
+
+  * The loading splash is only Capture's now; every other app that is
+    slow to start shows its icon in the middle of the screen.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 13:07:37 +0000
+
+wildos-ui (0.1.116) trixie; urgency=medium
+
+  * Sharper text in every app, on screens where it looked soft.
+  * A spring for notifications making room for one another.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 14:45:00 +0000
+
+wildos-ui (0.1.115) trixie; urgency=medium
+
+  * A menu can be told it sits above its button, so it rises out of it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 14:40:00 +0000
+
+wildos-ui (0.1.113) trixie; urgency=medium
+
+  * The window's shadow is even all the way round. It had a visible step
+    near each corner (#726).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 14:20:00 +0000
+
+wildos-ui (0.1.112) trixie; urgency=medium
+
+  * Choices side by side show which one is chosen in a page that loads in
+    the background, as the installer's pages do.
+  * A menu opens exactly at its button, not a pixel or two off it.
+  * SegmentFill and DialogMotion, for strips and dialogs an app draws itself.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 14:00:00 +0000
+
+wildos-ui (0.1.111) trixie; urgency=medium
+
+  * A fade between a light and a dark see-through colour no longer flashes
+    grey (#724).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 11:50:00 +0000
+
+wildos-ui (0.1.110) trixie; urgency=medium
+
+  * Covers from browsers installed from the Store can be found (D722).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 11:00:43 +0000
+
+wildos-ui (0.1.109) trixie; urgency=medium
+
+  * Everything moves on one spring instead of for a fixed time, so it starts
+    from where it is and can be turned round halfway: buttons, switches,
+    sliders, segments, drop-downs, menus, dialogs, pages and the sidebar's
+    selection.
+  * Switches can be flicked, sliders show their value while held, and a
+    drop-down opens below its box and picks in one press, slide and let go.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 08:57:26 +0000
+
+wildos-ui (0.1.108) trixie; urgency=medium
+
+  * Switches are squared, with a square block, to match Onyz OS Mobile.
+  * New shared parts for the installer and the first start: Segments, Note
+    and StepList, and rows that can wrap their title.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 20:58:29 +0000
+
+wildos-ui (0.1.107) trixie; urgency=medium
+
+  * The words of the new shutdown screen in every language.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 15:42:16 +0000
+
+wildos-ui (0.1.106) trixie; urgency=medium
+
+  * The words of the new disk unlock screen in every language, and the names
+    of the keyboard layouts it offers.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 13:41:24 +0000
+
+wildos-ui (0.1.105) trixie; urgency=medium
+
+  * Settings and the taskbar share one view of the mobile hotspot.
+  * The countdown to an update restart, for the lock screen and the screen
+    saver (#638).
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 09:30:00 +0000
+
+wildos-ui (0.1.104) trixie; urgency=medium
+
+  * Right-click menus on the taskbar have clean rounded corners, with no
+    dark square showing behind the bottom two. Thanks to deyversondgsbr for
+    reporting it (#639).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 18:52:37 +0000
+
+wildos-ui (0.1.103) trixie; urgency=medium
+
+  * The taskbar can pin a desktop shortcut as the app itself, keeping the
+    pin independent of the shortcut file.
+  * The copy kept for such a pin does not show up in Start as a second app,
+    and a shortcut that has not been allowed to run yet is not copied.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 16:00:00 +0000
+
+wildos-ui (0.1.102) trixie; urgency=medium
+
+  * A list opened with Enter from the search box above it stays open, as
+    for the time zone and language in first setup and in Settings.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 08:09:37 +0000
+
+wildos-ui (0.1.101) trixie; urgency=medium
+
+  * Buttons in the Orchard theme's blue have white text, on a blue only just
+    deep enough for it (#609).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 08:40:00 +0000
+
+wildos-ui (0.1.100) trixie; urgency=medium
+
+  * BluetoothAudio: which Bluetooth devices carry sound, for the screens
+    that show whether a device is connected (#598).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 21:30:00 +0000
+
+wildos-ui (0.1.99) trixie; urgency=medium
+
+  * A menu row's tick always shows the setting itself. Choosing a row whose
+    setting didn't change left it ticked beside the real one (D362).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 21:00:00 +0000
+
+wildos-ui (0.1.98) trixie; urgency=medium
+
+  * A label whose text fits no longer takes the pointer from the button or
+    row it sits on, which then lost its highlight (D362).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 12:00:00 +0000
+
+wildos-ui (0.1.97) trixie; urgency=medium
+
+  * Command bar and toolbar buttons show their hover in light mode, where it
+    was white on near white (D362).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 09:00:00 +0000
+
+wildos-ui (0.1.96) trixie; urgency=medium
+
+  * The icons in Start are drawn while the PC is quiet after signing in, not
+    all at once the first time it opens.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 25 Dec 2026 13:06:43 +0000
+
+wildos-ui (0.1.95) trixie; urgency=medium
+
+  * The certificates Windows programs are signed with, for checking who
+    made them.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 25 Dec 2026 11:20:21 +0000
+
+wildos-ui (0.1.94) trixie; urgency=medium
+
+  * Apps open sooner: hover labels are made when first wanted, and
+    menus fill in once the window has been drawn.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 18:52:36 +0000
+
+wildos-ui (0.1.93) trixie; urgency=medium
+
+  * A menu closes when what you pick changes the menu itself, as archiving a
+    message did, and no longer takes its app down while its rows change.
+  * A long menu uses the height its window has before it scrolls.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 23 Dec 2026 17:50:00 +0000
+
+wildos-ui (0.1.92) trixie; urgency=medium
+
+  * Menus, drop-down lists, hover labels, dialogs and the taskbar are solid
+    while Transparency effects are off, or where the PC cannot blur what is
+    behind them (#456).
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 23 Dec 2026 11:15:00 +0000
+
+wildos-ui (0.1.91) trixie; urgency=medium
+
+  * boot-words draws the unlock prompt's two lines about Tab.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 19:45:00 +0000
+
+wildos-ui (0.1.90) trixie; urgency=medium
+
+  * WiredPorts tells the PC's Ethernet ports apart, turns each off for good
+    or on again, and puts one of them first for the internet.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 18:10:00 +0000
+
+wildos-ui (0.1.89) trixie; urgency=medium
+
+  * An app says what a middle click in it is for, so autoscroll leaves it to
+    close a tab or open a folder in a new tab (D413).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 14:30:00 +0000
+
+wildos-ui (0.1.88) trixie; urgency=medium
+
+  * NoPasswordDialog, the one warning shown wherever an account can go
+    without a password.
+  * System.withoutPassword says whether an account has none.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 15:00:00 +0000
+
+wildos-ui (0.1.87) trixie; urgency=medium
+
+  * The taskbar's glass follows the transparency chosen for it in Settings,
+    from solid to as clear as its text can still be read on.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 13:08:17 -0000
+
+wildos-ui (0.1.86) trixie; urgency=medium
+
+  * wildos-text translates a sentence for scripts, and boot-words draws the
+    start-up screen's words in the computer's language.
+  * Dates without their year, weekday or day read properly in every
+    language, where Spanish showed "22 de diciembre de" and Russian a stray
+    mark.
+  * The sign-in screen can take one account's language.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 11:00:56 +0000
+
+wildos-ui (0.1.85) trixie; urgency=medium
+
+  * Home, Work and Public, each with a line saying what it lets happen, as
+    one shared control for the network question and Settings.
+  * A quiet line, "This network is treated as public", with a link to
+    change it, for the places a public network leaves empty.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 13:00:00 +0000
+
+wildos-ui (0.1.84) trixie; urgency=medium
+
+  * NetworkAddress: a network that gave this PC no address, in the same
+    words for the taskbar, Settings and the notification, with Try again.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 13:00:00 +0000
+
+wildos-ui (0.1.83) trixie; urgency=medium
+
+  * The colour picker from Settings is a shared control, so Terminal can
+    use it too.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 12:00:00 +0000
+
+wildos-ui (0.1.82) trixie; urgency=medium
+
+  * When a Onyz OS app crashes, it notes the functions it stopped in, never
+    its memory, so Report a problem can say where it stopped. WildOS.UI
+    gives every Onyz OS app KDE's crash handler for this, unless the
+    program already has its own.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 20 Dec 2026 21:20:19 +0000
+
+wildos-ui (0.1.81) trixie; urgency=medium
+
+  * A row keeps its buttons beside a title that fits, so the Updates
+    icon's window shows Check now and Install beside "1 update ready"
+    again instead of under it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 20 Dec 2026 21:15:16 +0000
+
+wildos-ui (0.1.80) trixie; urgency=medium
+
+  * Right-clicking selected text in a box you type in keeps it selected, so
+    Paste, Cut and Delete in the menu act on it, as on Windows. Pasting a
+    new name over a selected file name while renaming replaces it instead of
+    adding to it (#376).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 20 Dec 2026 14:56:36 +0000
+
+wildos-ui (0.1.79) trixie; urgency=medium
+
+  * A row's icon stays level with its title when the row's buttons move
+    under the words, as the Updates icon's System updates row does in
+    longer languages (#364).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 20 Dec 2026 10:26:34 +0000
+
+wildos-ui (0.1.78) trixie; urgency=medium
+
+  * Print in Text editor, Image viewer and Screenshot shows the pages
+    beside the choices, as in Onyz OS's own apps. Qt's print dialog takes
+    its words from this package's translations, which now also have
+    Current page and Selection.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 19:30:00 +0000
+
+wildos-ui (0.1.77) trixie; urgency=medium
+
+  * Buttons, switches and drop-downs come back on setting rows that were
+    first made while hidden, like Windows mode's Windows desktop button.
+    0.1.72 hid a row's controls for good when they weren't on screen the
+    moment the row was made.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 15:40:00 +0000
+
+wildos-ui (0.1.76) trixie; urgency=medium
+
+  * Install the module's scripts beside its qmldir. 0.1.74 added
+    SoundOutputs.js, which Qt looks for there, so the whole WildOS.UI
+    import failed: no sign-in screen theme, a broken desktop.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 12:45:41 +0000
+
+wildos-ui (0.1.75) trixie; urgency=medium
+
+  * Translations for the newest strings.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 11:46:48 +0000
+
+wildos-ui (0.1.74) trixie; urgency=medium
+
+  * SoundOutputs, the outputs a sound card has on a profile other than
+    the one playing, so Settings > Sound and the taskbar's sound flyout
+    list the same ones (#309).
+  * Print's Paper size lists the everyday sizes first (A4, Letter, Legal, A3,
+    A5, B5, Executive, Envelope DL, Envelope #10, Tabloid and the printer's
+    own default), with the printer's other sizes under More sizes, as on
+    Windows.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 09:59:15 +0000
+
+wildos-ui (0.1.73) trixie; urgency=medium
+
+  * The master copy of the Print dialog with a live preview that Mail,
+    Calendar, Notes, PDF and Settings carry (#308).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 09:47:09 +0000
+
+wildos-ui (0.1.72) trixie; urgency=medium
+
+  * Setting rows in a narrow window move their drop-down, button or
+    switch under the words, as Windows 11 Settings does, instead of
+    squeezing the title and description down to a letter per line. A
+    drop-down wider than the room left is narrowed to fit while wrapped.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 09:43:46 +0000
+
+wildos-ui (0.1.71) trixie; urgency=medium
+
+  * New UI.RegionFormat: the dates and times, numbers and measurement
+    units chosen in Settings > Time and language > Language and region,
+    read from plasma-localerc and followed as they change (#278, #279).
+    Qt.locale() takes them from the environment given at sign-in, so the
+    taskbar clock kept the old short date and the Weather stayed in
+    Celsius with US measurements chosen. TimeFormat's regional clock
+    follows the same choice, and a change is passed on to the programs a
+    Onyz OS app starts afterwards.
+  * regionlocale.h: the same rules for Onyz OS's C++ apps, beside
+    clockformat.h, whose times now use it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 18 Dec 2026 14:45:12 +0000
+
+wildos-ui (0.1.70) trixie; urgency=medium
+
+  * Menus are wide enough for their longest row: it was sometimes half a
+    pixel short and cut off with an ellipsis, as Impostazioni di
+    alimentazione e batteria was in Italian (#276).
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 18 Dec 2026 14:26:32 +0000
+
+wildos-ui (0.1.69) trixie; urgency=medium
+
+  * An app closed while maximised that stays running in the background
+    (Mail) opens maximised again, instead of nearly full screen but not
+    maximised (#268). Showing the hidden window again dropped the
+    maximised state and kept the screen's size, which was then saved as
+    the normal size. Each showing now asks again for the state the window
+    was hidden in, from the size it had before it was maximised.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 18 Dec 2026 08:31:07 +0000
+
+wildos-ui (0.1.68) trixie; urgency=medium
+
+  * UI.NoPopupResize can be switched off and on again, so a pop-up such as
+    Start can offer its resize edges only when the user asks for them.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 18 Dec 2026 08:24:58 +0000
+
+wildos-ui (0.1.67) trixie; urgency=medium
+
+  * Slow touchpad scrolling no longer jumps back up near the end of a page
+    or list (#246). Fingers moving less than a pixel between events reach
+    the app with no pixels, only an angle, and Qt Quick took those for a
+    mouse wheel and flicked the list on; the next event dragged it back to
+    the fingers, and a flick that reached the end made Qt Quick forget the
+    drag, so the page jumped back to where the fingers first touched.
+    Those events are now dropped; the part of a pixel they carry arrives
+    with the next event's pixels.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 20:34:53 +0000
+
+wildos-ui (0.1.66) trixie; urgency=medium
+
+  * Touchpad scrolling no longer jumps back up the first time a page is
+    scrolled on a slower PC (#246). The glide after a two-finger flick was
+    started just after the end of the gesture; when the app was busy
+    drawing, the next flick's first events were already waiting behind that
+    end, so the glide started under the new gesture and Qt Quick, which
+    drags from where the gesture began, pulled the page back up as soon as
+    the fingers moved. A glide is now dropped once the next gesture has
+    begun.
+  * The glide after a touchpad flick and the eased mouse wheel now work in
+    Settings and in any window that is not maximised. They looked for the
+    list under the pointer through the topmost item there, and Settings'
+    navigation pane and a window's resize grips cover the whole window, so
+    no list was ever found. The wheel is now offered to the items under the
+    pointer in the order Qt Quick offers it, passing by those that do
+    nothing with it, and a glide goes to the list the fingers were dragging
+    rather than one that had already passed the movement on to the page.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 19:35:46 +0000
+
+wildos-ui (0.1.65) trixie; urgency=medium
+
+  * Selected text shows clearly in dark mode. It is a solid, deeper
+    shade of your accent colour under white text, as on Windows, instead
+    of a faint tint that was hard to see.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 19:22:59 +0000
+
+wildos-ui (0.1.64) trixie; urgency=medium
+
+  * App icons in Start no longer go blank (#226). Icons were drawn on the
+    window's render thread, and Qt ties a theme icon to that thread's icon
+    loader the first time it is drawn after a theme change. Start gives its
+    render thread up half a minute after it closes, and from then on every
+    icon tied to it drew as nothing until Start looked it up afresh. Icons
+    are now drawn on the GUI thread, and one whose lookup still comes back
+    empty is read from its own file.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 18:29:31 +0000
+
+wildos-ui (0.1.63) trixie; urgency=medium
+
+  * A dialog is as wide as what's in it needs. It was always 440 (or 640)
+    wide, so a row that can't wrap, such as two links in Italian, was laid
+    out wider than the card and spilled past its right edge along with the
+    buttons. It now grows to fit, up to 600 (800 for large ones) and 24px
+    clear of the window's edges (#242).
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 17:26:36 +0000
+
+wildos-ui (0.1.62) trixie; urgency=medium
+
+  * A maximised or full screen Onyz OS app no longer shows resize arrows
+    along the edges of the screen (#239). Its resize grips were only
+    switched off there, and Qt still shows a switched-off grip's arrow;
+    they are now hidden.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 17:02:28 +0000
+
+wildos-ui (0.1.61) trixie; urgency=medium
+
+  * Onyz OS apps' windows no longer show a dark square round their rounded
+    corners. The window shadow was worked out for the square box round the
+    window, so its tight inner layer filled the cut corners at full
+    strength; both shadow layers are now cast by the rounded window
+    itself.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 17:00:00 +0000
+
+wildos-ui (0.1.60) trixie; urgency=medium
+
+  * Start opens straight away while an update is replacing app icons. A
+    blank icon is now read again from its own file, after the menu is up,
+    instead of making the whole desktop reload every icon each time Start
+    opened; that full reload is kept for icons with no file to read, at
+    most once every ten seconds.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 10:11:51 +0000
+
+wildos-ui (0.1.59) trixie; urgency=medium
+
+  * App icons in Start, the taskbar and the apps no longer go blank for
+    minutes after an update. An icon read while its file was being
+    replaced came back empty and stayed that way; it is now loaded again
+    over the next minute and whenever it is shown again.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 08:38:08 +0000
+
+wildos-ui (0.1.58) trixie; urgency=medium
+
+  * Text in every Onyz OS app follows the font chosen in Settings >
+    Personalisation > Fonts, and changes the moment it is picked. Albert
+    Sans keeps its tuned weights and letter spacing; another font gets
+    the standard weights and its own spacing.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 19:19:24 +0000
+
+wildos-ui (0.1.57) trixie; urgency=medium
+
+  * Submenus can show an app's own icon, for the entries other apps add to
+    Files' right-click menu.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 17:06:21 +0000
+
+wildos-ui (0.1.56) trixie; urgency=medium
+
+  * NoPopupResize: a panel widget's pop-up of one fixed size no longer
+    shows a resize pointer on its edges, and pressing an edge no longer
+    starts a resize.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 16:25:54 +0000
+
+wildos-ui (0.1.55) trixie; urgency=medium
+
+  * App icons in Start and on the taskbar are drawn at the exact size they
+    are shown, on whole screen pixels, so small details such as Mail's @
+    stay crisp instead of going soft.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 13:35:00 +0000
+
+wildos-ui (0.1.54) trixie; urgency=medium
+
+  * Buttons and controls dim when pressed, at Windows 11's speeds, with
+    lighter shadows, quicker tooltips, accent underlines on focused text
+    boxes and a selection mark that slides in side lists.
+  * Touchpad scrolling glides on after a flick, and text areas scroll
+    smoothly.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 11:30:06 +0000
+
+wildos-ui (0.1.53) trixie; urgency=medium
+
+  * The Settings rows in the Start button and taskbar menus, and the
+    other settings rows in right-click menus, show a gear instead of a
+    picture that looked like the brightness sun.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 14 Dec 2026 16:40:24 +0000
+
+wildos-ui (0.1.52) trixie; urgency=medium
+
+  * Apps' opening splash stays in the middle of the screen on a desktop
+    whose windows are arranged automatically.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 14 Dec 2026 16:35:00 +0000
+
+wildos-ui (0.1.51) trixie; urgency=medium
+
+  * Right-clicking text that keeps formatting, such as a Mail message,
+    offers Paste as plain text, also Ctrl+Shift+V.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 14 Dec 2026 13:40:00 +0000
+
+wildos-ui (0.1.50) trixie; urgency=medium
+
+  * A picture and line icon for the scrolling strip, and its full-width
+    tile under the other layouts.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 14 Dec 2026 13:15:00 +0000
+
+wildos-ui (0.1.49) trixie; urgency=medium
+
+  * A picture of each layout for arranged windows, and a line icon for
+    each, shared by Settings, the taskbar, Quick Settings and snap
+    layouts.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 14 Dec 2026 12:00:00 +0000
+
+wildos-ui (0.1.48) trixie; urgency=medium
+
+  * A new line icon for arranged windows.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 14 Dec 2026 11:15:00 +0000
+
+wildos-ui (0.1.47) trixie; urgency=medium
+
+  * Laptop icon.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 10 Dec 2026 17:35:20 +0000
+
+wildos-ui (0.1.46) trixie; urgency=medium
+
+  * Dialogs, menus, drop-down lists and glass panels draw their shadow
+    directly instead of keeping blurred copies of themselves in graphics
+    memory. They look the same.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 10 Dec 2026 18:00:00 +0000
+
+wildos-ui (0.1.45) trixie; urgency=medium
+
+  * Drop-down lists tell screen readers which option is chosen, even
+    where a page gives the list its own name.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 07 Dec 2026 22:39:41 +0000
+
+wildos-ui (0.1.44) trixie; urgency=medium
+
+  * Menus can give each item a letter that runs it from the keyboard,
+    underlined when the menu is opened from the keyboard.
+  * Dialog buttons follow Windows 11's order, the main action first and
+    Cancel last, and every dialog button has an access key: hold Alt to
+    see it underlined, press Alt and the letter to use it. Buttons,
+    check boxes, radio buttons and switches take "&" access keys in
+    their text too.
+  * Warning and error dialogs show their own icon, their text can be
+    selected, Ctrl+C copies any dialog's title and text, and each
+    warning or error is kept so Settings can list it later.
+  * Text cut short anywhere shows in full in a tooltip when you rest the
+    pointer on it, and links show the hand pointer.
+  * Motion matches Windows 11: menus fade in sliding down from what
+    opened them, drop-down lists open out from the current choice,
+    dialogs grow from a little smaller, ticks draw themselves in, the
+    busy ring grows and shrinks as it turns, and switches and radio
+    buttons respond to the pointer as WinUI's do. Scroll bars widen only
+    once the pointer rests on them. Everything follows Reduce motion.
+  * A new Expander control for settings that open to show more.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 04 Dec 2026 18:00:00 +0000
+
+wildos-ui (0.1.43) trixie; urgency=medium
+
+  * An app can choose light or dark for itself instead of following
+    Onyz OS, for Mail's own Theme setting.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 03 Dec 2026 18:30:00 +0000
+
+wildos-ui (0.1.42) trixie; urgency=medium
+
+  * Icons for grouping windows, ungrouping them and stepping out of a
+    group.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 01 Dec 2026 14:15:35 +0000
+
+wildos-ui (0.1.41) trixie; urgency=medium
+
+  * Animations use one ease out and settle on their target without
+    overshooting or springing back.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 01 Dec 2026 13:18:44 +0000
+
+wildos-ui (0.1.40) trixie; urgency=medium
+
+  * Small labels read in sentence case with ordinary letter spacing,
+    instead of spaced-out capitals.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 01 Dec 2026 13:13:44 +0000
+
+wildos-ui (0.1.39) trixie; urgency=medium
+
+  * Groundwork for something new.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 30 Nov 2026 17:00:00 +0000
+
+wildos-ui (0.1.38) trixie; urgency=medium
+
+  * Icons for the edge widgets: memory, graphics card, temperature, network speed, top apps, cloud, calendar and note.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 30 Nov 2026 14:00:00 +0000
+
+wildos-ui (0.1.37) trixie; urgency=medium
+
+  * A wand icon for guided set-ups.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 30 Nov 2026 12:00:00 +0000
+
+wildos-ui (0.1.36) trixie; urgency=medium
+
+  * An accent of your own that is too dark for dark mode's text on it is
+    lightened until that text reads.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 29 Nov 2026 23:40:00 +0000
+
+wildos-ui (0.1.35) trixie; urgency=medium
+
+  * Label: no binding loop warning when a label's size changes while it
+    is shown.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 29 Nov 2026 22:00:00 +0000
+
+wildos-ui (0.1.34) trixie; urgency=medium
+
+  * UpdateOrbit: the Updates icon's "Orbit ring". Two arcs orbit a faint
+    ring while checking, grow and slow as the download and install go, and
+    close the ring into a tick when the update is done.
+  * Mouse-wheel scrolling in Onyz OS's apps eases to its place, about
+    100 px a notch as on Windows, and notches in a row add up. Touchpads,
+    Ctrl and Shift with the wheel, sliders, combo boxes and anything that
+    takes the wheel itself are left as they were.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 29 Nov 2026 20:53:44 +0000
+
+wildos-ui (0.1.33) trixie; urgency=medium
+
+  * Finds the program file an app starts and opens Files on it, for
+    Start's "Open file location".
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 29 Nov 2026 20:25:22 +0000
+
+wildos-ui (0.1.31) trixie; urgency=medium
+
+  * A search field can leave on the first Escape instead of clearing
+    first.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 28 Nov 2026 20:50:53 +0000
+
+wildos-ui (0.1.30) trixie; urgency=medium
+
+  * Tells the sign-in and lock screens how long an account's PIN is.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 27 Nov 2026 09:20:54 +0000
+
+wildos-ui (0.1.29) trixie; urgency=medium
+
+  * In light mode a hover highlight fades in cleanly, without a grey
+    flicker as it starts.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 26 Nov 2026 10:24:59 +0000
+
+wildos-ui (0.1.28) trixie; urgency=medium
+
+  * In light mode a hover highlight fades out cleanly instead of leaving a
+    grey shadow behind as it goes.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 26 Nov 2026 10:03:22 +0000
+
+wildos-ui (0.1.27) trixie; urgency=medium
+
+  * Windows have a visible thin grey border in light mode, as in Windows
+    11.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 26 Nov 2026 10:00:31 +0000
+
+wildos-ui (0.1.26) trixie; urgency=medium
+
+  * Moving the pointer along a list or menu lights one row at a time; the
+    row it leaves clears at once instead of fading out beside the next.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 23 Nov 2026 15:52:08 +0000
+
+wildos-ui (0.1.25) trixie; urgency=medium
+
+  * Now also in Bengali, Bulgarian, Catalan, Croatian, Danish, Estonian,
+    Filipino, Finnish, Latvian, Lithuanian, Malay, Marathi, Norwegian,
+    Serbian, Slovak, Slovenian, Tamil, Telugu and Thai.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 20 Nov 2026 02:00:00 +0000
+
+wildos-ui (0.1.24) trixie; urgency=medium
+
+  * Add to desktop makes a shortcut that links to the app, so it keeps up
+    with the app's updates instead of keeping the old name or icon.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 19 Nov 2026 22:00:00 +0000
+
+wildos-ui (0.1.23) trixie; urgency=medium
+
+  * Apps can be put on the desktop as shortcuts, for Start's Add to
+    desktop.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 19 Nov 2026 21:00:00 +0000
+
+wildos-ui (0.1.22) trixie; urgency=medium
+
+  * Now also in Arabic, Chinese (Simplified and Traditional), Czech, Greek,
+    Hindi, Hungarian, Indonesian, Japanese, Korean, Brazilian Portuguese,
+    Romanian, Russian, Swedish, Turkish, Ukrainian and Vietnamese.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 19 Nov 2026 20:00:00 +0000
+
+wildos-ui (0.1.21) trixie; urgency=medium
+
+  * Now also in Dutch, German, Spanish, Italian, Portuguese and Polish:
+    the display language chosen in Settings > Time and language applies
+    to this app.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 19 Nov 2026 14:00:00 +0000
+
+wildos-ui (0.1.20) trixie; urgency=medium
+
+  * Windows of Onyz OS apps are easier to catch for resizing at the
+    corners and the top edge.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 18 Nov 2026 09:30:00 +0000
+
+wildos-ui (0.1.19) trixie; urgency=medium
+
+  * Right-click menus can offer the faster graphics card for an app or
+    program on a PC with two.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 17 Nov 2026 12:00:00 +0000
+
+wildos-ui (0.1.18) trixie; urgency=medium
+
+  * The sign-in screen can tell whether an account signs in with a PIN.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 16 Nov 2026 15:00:00 +0000
+
+wildos-ui (0.1.17) trixie; urgency=medium
+
+  * The lock screen can tell whether the account has a PIN.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 16 Nov 2026 10:45:00 +0000
+
+wildos-ui (0.1.16) trixie; urgency=medium
+
+  * App windows open at the size they were left, and maximised if they
+    were closed maximised; each kind of window keeps its own size.
+  * Scrolling a page no longer changes a slider that passes under the
+    pointer.
+  * Tooltips show on keyboard focus and move above a control when there
+    is no room below, and text that is cut short can show in full in one.
+  * Tabs can be dragged into a new order and right-clicked, and show a
+    long title in a tooltip.
+  * Screen readers name switches, drop-downs, fields and sliders, and
+    Enter opens a row reached with the keyboard.
+  * One shared size for the taller title bar, panel corners, greyed-out
+    controls and square toolbar buttons.
+  * Menus follow the animation speed setting.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 15 Nov 2026 00:32:01 +0000
+
+wildos-ui (0.1.15) trixie; urgency=medium
+
+  * Loads the translations every Onyz OS package ships for the display
+    language chosen in Settings, and its own controls are in French.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 15 Nov 2026 00:15:00 +0000
+
+wildos-ui (0.1.14) trixie; urgency=medium
+
+  * The fingerprint keeps working after a restart again: asking for the
+    password after a restart or every so many hours is off unless you
+    switch it on in Advanced protection (Strict and Maximum switch it on).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 16:00:00 +0000
+
+wildos-ui (0.1.13) trixie; urgency=medium
+
+  * A password shown as text and then copied goes on the clipboard
+    marked as a password, so the clipboard history leaves it out.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 14:56:10 +0000
+
+wildos-ui (0.1.12) trixie; urgency=medium
+
+  * NoPaste: a field with it takes only what is typed. Paste, Shift+Insert,
+    middle click and dropped text do nothing, and its right-click menu has
+    no Paste.
+  * Double-clicking the top or bottom edge of a Onyz OS app's window
+    stretches it to the screen's full height, a side to its full width,
+    as on Windows. Double-click again to put it back.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 09:45:00 +0000
+
+wildos-ui (0.1.11) trixie; urgency=medium
+
+  * The right-click menu for text no longer ends what you were typing
+    in boxes that finish when you click away, such as renaming a file.
+    Closing the menu with Escape puts you back in the box instead of
+    nowhere, and clicking elsewhere finishes the box as before. An app
+    with its own undo, like Notes, can send Undo through the menu.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 08:54:22 +0000
+
+wildos-ui (0.1.10) trixie; urgency=medium
+
+  * Boxes that take several lines of text get the same right-click menu
+    as single line ones: Undo, Cut, Copy, Paste, Select all and Emoji.
+    The Menu key and Shift+F10 open it too.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 07:54:43 +0000
+
+wildos-ui (0.1.9) trixie; urgency=medium
+
+  * Spinners and busy bars stop animating while their window is hidden
+    or minimised, so background prompts no longer keep the processor
+    awake.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 13 Nov 2026 14:40:00 +0000
+
+wildos-ui (0.1.8) trixie; urgency=medium
+
+  * Two fingers swiped left or right on a touchpad go back and forward in
+    every Onyz OS app that follows the mouse's back and forward buttons.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 12 Nov 2026 00:33:25 +0000
+
+wildos-ui (0.1.7) trixie; urgency=medium
+
+  * Drop-down lists can draw a divider between groups of choices.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 23:47:01 +0000
+
+wildos-ui (0.1.6) trixie; urgency=medium
+
+  * No navy left: surfaces, glass, shadows and the logo tile use the
+    same neutral greys as the rest of Onyz OS.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 22:40:26 +0000
+
+wildos-ui (0.1.5) trixie; urgency=medium
+
+  * The sign-in screen stops offering the fingerprint reader when "Sign in
+    and unlock" is off in Settings > Accounts > Sign-in options.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 23:00:00 +0000
+
+wildos-ui (0.1.4) trixie; urgency=medium
+
+  * System.fingerprintReader(), for the sign-in screen.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 18:30:00 +0000
+
+wildos-ui (0.1.3) trixie; urgency=medium
+
+  * TimeFormat, the time format every Onyz OS clock uses: the regional
+    format with the 12-hour or 24-hour clock chosen in Settings > Date
+    and time, following a change straight away.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 14:31:15 +0000
+
+wildos-ui (0.1.2) trixie; urgency=medium
+
+  * LoadingSplash, the splash apps show while they open.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 10 Nov 2026 17:02:15 +0000
+
+wildos-ui (0.1.1) trixie; urgency=medium
+
+  * Stronger text on glass makes glass behind text nearly solid and muted text
+    brighter.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 10 Nov 2026 08:10:42 +0000
+
+wildos-ui (0.1.0) trixie; urgency=medium
+
+  * Initial release.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 07 Nov 2026 12:00:00 +0000

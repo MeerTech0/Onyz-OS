@@ -1,0 +1,77 @@
+#!/bin/sh
+# Starts the PC on the open graphics driver (nouveau) when NVIDIA's driver,
+# installed from Settings > Graphics driver, cannot load at this start-up.
+# Runs before the sign-in screen (wildos-graphics-driver-fallback.service).
+#
+# NVIDIA's packages switch nouveau off, so a module that will not load left
+# the card with no driver at all: only the firmware's screen, at its own low
+# resolution, and on that the sign-in screen never appeared, leaving the
+# boot animation frozen for good (#339). The common cause is Secure Boot:
+# the module is signed with this PC's own key, and the firmware only trusts
+# that key once someone approves it on the blue screen at the next restart.
+# Let that screen time out and the firmware forgets the request.
+#
+# So when NVIDIA's display module is missing after the start-up's own
+# attempts, nouveau is loaded by name (the deny-list only stops it loading
+# by itself) and the reason is left in /run/wildos/graphics-fallback for the
+# trial (graphics-driver-trial, which must not judge NVIDIA's driver by this
+# start-up) and for the notice at sign-in (sign-in-notices). When the reason
+# is the key, the firmware is asked again (driver-key), with the same code
+# each time until it is approved.
+
+set -u
+MODPROBE=/etc/modprobe.d/60-wildos-nvidia.conf
+DRIVER_KEY=/usr/libexec/wildos/driver-key
+MARK=/run/wildos/graphics-fallback
+LOG=/var/log/wildos/graphics-driver.log
+
+log() {
+    mkdir -p "$(dirname "$LOG")"
+    echo "$(date '+%F %T') fallback: $*" >> "$LOG"
+}
+
+nvidia_card() {
+    for dev in /sys/bus/pci/devices/*; do
+        [ "$(cat "$dev/vendor" 2>/dev/null)" = 0x10de ] || continue
+        case $(cat "$dev/class" 2>/dev/null) in 0x03*) return 0 ;; esac
+    done
+    return 1
+}
+
+[ -e "$MODPROBE" ] || exit 0
+nvidia_card || exit 0
+
+# wildos-nvidia-drm.service tried already; once more, to keep what the
+# kernel says about why.
+why=
+if [ -d /sys/module/nvidia_drm ] || why=$(modprobe nvidia-drm 2>&1); then
+    exit 0
+fi
+
+reason=other
+cert=
+for ko in "/lib/modules/$(uname -r)/updates/dkms/"nvidia-current.ko* "/lib/modules/$(uname -r)/updates/dkms/"nvidia.ko*; do
+    [ -e "$ko" ] && cert=$("$DRIVER_KEY" cert "$ko")
+done
+[ -n "$cert" ] || cert=$("$DRIVER_KEY" cert)
+if [ -n "$cert" ] && "$DRIVER_KEY" needed "$cert"; then
+    reason=key
+fi
+log "NVIDIA's driver did not load ($reason): $why"
+
+# Command-line options come after the deny-list's own (modeset=0 in some of
+# NVIDIA's packages), so this one wins.
+if modprobe -i nouveau modeset=1 >> "$LOG" 2>&1; then
+    log "started on the open driver instead"
+else
+    log "the open driver did not load either"
+fi
+
+mkdir -p "$(dirname "$MARK")"
+printf '%s\n' "$reason" > "$MARK"
+chmod 644 "$MARK"
+
+if [ "$reason" = key ]; then
+    "$DRIVER_KEY" ask "$cert" >/dev/null
+fi
+exit 0

@@ -1,0 +1,9 @@
+[Unit]
+Description=Names Flathub browsers' notifications, and forgets browsers that are gone
+ConditionUser=!@system
+# One install changes the folder several times in a row.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/wildos/browser-notifications

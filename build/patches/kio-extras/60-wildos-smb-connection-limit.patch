@@ -1,0 +1,176 @@
+Description: Say when a server takes no more connections
+ A shared folder in Windows can be limited to a few users. Each worker is one
+ of them, so a third one was turned away, and that was reported as a file
+ that doesn't exist, or by asking for a password that was right all along.
+ Say that the server can't be connected to instead.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: no
+
+--- a/smb/kio_smb_auth.cpp
++++ b/smb/kio_smb_auth.cpp
+@@ -76,6 +76,37 @@
+     return !checkCachedAuthentication(info) || info.username.isEmpty();
+ }
+ 
++bool SMBWorker::isConnectionRefused(const SMBUrl &url, int errNum)
++{
++    if (errNum == 0 || errNum == ENOENT || isLoginRefused(errNum) || url.getType() != SMBURLTYPE_SHARE_OR_PATH) {
++        return false;
++    }
++    // Without a login it may as well be a guest that is turned away.
++    const QUrl root = shareRoot(url);
++    AuthInfo info;
++    info.url = QUrl("smb:///");
++    info.url.setHost(url.host());
++    info.url.setPath(root.path());
++    info.username = url.userName();
++    info.verifyPath = true;
++    if (!checkCachedAuthentication(info) || info.username.isEmpty()) {
++        return false;
++    }
++    // Opened, as smbc_stat gives the same error for a share that isn't there.
++    const smbc_bool before = smbc_getOptionNoAutoAnonymousLogin(m_context);
++    smbc_setOptionNoAutoAnonymousLogin(m_context, 1);
++    const int dir = smbc_opendir(SMBUrl(root).toSmbcUrl());
++    const int err = dir < 0 ? errno : 0;
++    if (dir >= 0) {
++        smbc_closedir(dir);
++    }
++    smbc_setOptionNoAutoAnonymousLogin(m_context, before);
++    qCDebug(KIO_SMB_LOG) << "opened the share with the login held:" << err;
++    // Windows says REQUEST_NOT_ACCEPTED, which Samba has no error number for
++    // and makes EINVAL. Samba says INSUFFICIENT_RESOURCES.
++    return err == EINVAL || err == ENOBUFS;
++}
++
+ int SMBWorker::checkPasswordForHiddenShare(SMBUrl &url)
+ {
+     for (int attempt = 0; attempt < 3; ++attempt) {
+@@ -95,6 +126,9 @@
+ int SMBWorker::statWithLogin(SMBUrl &url, struct stat *st)
+ {
+     const int err = cache_stat(url, st);
++    if (isConnectionRefused(url, err)) {
++        return ECONNREFUSED;
++    }
+     const bool hidden = isShareHiddenFromGuest(url, err);
+     if (!isLoginRefused(err) && !hidden) {
+         return err;
+--- a/smb/kio_smb_browse.cpp
++++ b/smb/kio_smb_browse.cpp
+@@ -144,6 +144,9 @@
+         return WorkerResult::pass();
+     case SMBURLTYPE_SHARE_OR_PATH: {
+         int ret = browse_stat_path(m_current_url, udsentry);
++        if (isConnectionRefused(m_current_url, ret)) {
++            return reportError(url, ECONNREFUSED);
++        }
+ 
+         const bool hidden = isShareHiddenFromGuest(m_current_url, ret);
+         if (ret == EPERM || ret == EACCES || workaroundEEXIST(ret) || hidden) {
+@@ -281,8 +284,9 @@
+ #ifdef EHOSTDOWN
+     case EHOSTDOWN:
+ #endif
+-    case ECONNREFUSED:
+         return SMBError{ERR_WORKER_DEFINED, i18n("Could not connect to host for %1", url.toDisplayString())};
++    case ECONNREFUSED:
++        return SMBError{ERR_CANNOT_CONNECT, url.host()};
+     case ENOTDIR:
+         return SMBError{ERR_CANNOT_ENTER_DIRECTORY, url.toDisplayString()};
+     case EFAULT:
+@@ -455,6 +459,9 @@
+     if (m_current_url.getType() != SMBURLTYPE_ENTIRE_NETWORK && smbc->error() != 0) {
+         // not smb:// and had an error -> handle it
+         const int err = smbc->error();
++        if (isConnectionRefused(m_current_url, err)) {
++            return reportError(m_current_url, ECONNREFUSED);
++        }
+         const bool hidden = isShareHiddenFromGuest(m_current_url, err);
+         if (err == EPERM || err == EACCES || err == EINVAL || workaroundEEXIST(err) || hidden) {
+             qCDebug(KIO_SMB_LOG) << "trying checkPassword";
+--- a/smb/kio_smb_dir.cpp
++++ b/smb/kio_smb_dir.cpp
+@@ -45,6 +45,9 @@
+     // Obtain information about source
+     int errNum = statWithLogin(src, &st);
+     if (errNum != 0) {
++        if (errNum == ECONNREFUSED) {
++            return reportError(src, errNum);
++        }
+         if (errNum == EACCES) {
+             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, src.toDisplayString());
+         }
+@@ -166,6 +169,9 @@
+     // Obtain information about source
+     int errNum = statWithLogin(src, &st);
+     if (errNum != 0) {
++        if (errNum == ECONNREFUSED) {
++            return reportError(src, errNum);
++        }
+         if (errNum == EACCES) {
+             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, src.toDisplayString());
+         }
+@@ -327,8 +333,9 @@
+ 
+     SMBUrl dstOrigUrl(kdst);
+     // Only for the login: what is there already is looked at below.
+-    if (statWithLogin(dstOrigUrl, &st) == EACCES) {
+-        return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, kdst.toDisplayString());
++    const int loginError = statWithLogin(dstOrigUrl, &st);
++    if (loginError == EACCES || loginError == ECONNREFUSED) {
++        return reportError(dstOrigUrl, loginError);
+     }
+ 
+     auto resumeVariant = Transfer::shouldResume<SMBResumeIO>(dstOrigUrl, flags, this);
+--- a/smb/kio_smb_file.cpp
++++ b/smb/kio_smb_file.cpp
+@@ -39,6 +39,9 @@
+     SMBUrl url = kurl;
+     int errNum = statWithLogin(url, &st);
+     if (errNum != 0) {
++        if (errNum == ECONNREFUSED) {
++            return reportError(url, errNum);
++        }
+         if (errNum == EACCES) {
+             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, url.toDisplayString());
+         }
+@@ -144,6 +147,9 @@
+     // Stat
+     errNum = statWithLogin(m_openUrl, &st);
+     if (errNum != 0) {
++        if (errNum == ECONNREFUSED) {
++            return reportError(m_openUrl, errNum);
++        }
+         if (errNum == EACCES) {
+             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, m_openUrl.toDisplayString());
+         }
+@@ -299,6 +305,9 @@
+     qCDebug(KIO_SMB_LOG) << kurl << flags;
+ 
+     errNum = statWithLogin(m_current_url, &st);
++    if (errNum == ECONNREFUSED) {
++        return reportError(m_current_url, errNum);
++    }
+     exists = (errNum == 0);
+     if (exists && !(flags & KIO::Overwrite) && !(flags & KIO::Resume)) {
+         if (S_ISDIR(st.st_mode)) {
+--- a/smb/kio_smb.h
++++ b/smb/kio_smb.h
+@@ -132,8 +132,15 @@
+     int checkPasswordForHiddenShare(SMBUrl &url);
+ 
+     /**
++     * Whether the server took our login and still turned the connection away,
++     * as Windows does once as many are using a share as it is set to allow.
++     */
++    bool isConnectionRefused(const SMBUrl &url, int errNum);
++
++    /**
+      * cache_stat() that asks for a login when the server wants one, as
+-     * listDir() and stat() do, and puts the user in the url.
++     * listDir() and stat() do, and puts the user in the url. ECONNREFUSED
++     * when isConnectionRefused().
+      */
+     int statWithLogin(SMBUrl &url, struct stat *st);
+ 

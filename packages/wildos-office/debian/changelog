@@ -1,0 +1,319 @@
+wildos-office (0.1.35) trixie; urgency=medium
+
+  * Write, Tables and Slides have their own opening screen again for when they
+    take a moment to start, in place of the icon in the middle of the desktop.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 22:30:00 +0000
+
+wildos-office (0.1.34) trixie; urgency=medium
+
+  * No loading splash: Write, Tables and Slides open their start screen
+    or document as soon as it is ready.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 13:07:37 +0000
+
+wildos-office (0.1.33) trixie; urgency=medium
+
+  * The start screen's buttons give under a press and spring back, as they do
+    everywhere else.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 10:56:42 +0000
+
+wildos-office (0.1.32) trixie; urgency=medium
+
+  * The font size box in Write, Tables and Slides has room for two digits with
+    every interface font.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 12:05:00 +0000
+
+wildos-office (0.1.31) trixie; urgency=medium
+
+  * The File menu no longer has an empty column before its icons (D362).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 16:00:00 +0000
+
+wildos-office (0.1.30) trixie; urgency=medium
+
+  * The list in File > Options has roomier rows and a rounded selection.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 14:30:00 +0000
+
+wildos-office (0.1.29) trixie; urgency=medium
+
+  * File > Options has room around it and no lines down its list, and leaves
+    out the pages for web documents, databases and the macro editor.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 13:20:00 +0000
+
+wildos-office (0.1.28) trixie; urgency=medium
+
+  * File > Extensions in Write, Tables and Slides adds and removes extensions.
+    LibreOffice has it in the Tools menu, which the ribbon replaces.
+  * With Java installed, the part that lets extensions use it is installed by
+    itself. Zotero's menu showed without it, but its buttons did nothing.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 25 Dec 2026 17:00:00 +0000
+
+wildos-office (0.1.27) trixie; urgency=medium
+
+  * View > Navigator in Write opens attached to the left of the document, as
+    Word's Navigation pane does, instead of floating over the page. One that
+    was already in use is moved there once; the side and width someone
+    chooses after that are kept.
+  * One click on a heading, table or picture in the Navigator goes to it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 23:05:00 +0000
+
+wildos-office (0.1.26) trixie; urgency=medium
+
+  * Write, Tables and Slides are in your language all the way through, not
+    just the ribbon: menus, dialogs, styles, function names, spelling,
+    hyphenation and synonyms. Onyz OS downloads what your display language
+    needs by itself, with no password to type, when you choose the language,
+    at first start and on PCs already set to one. Until it is there, or
+    while the PC is offline, the start screen says so.
+  * New documents, spreadsheets and presentations start in your language
+    instead of always in British English, so spelling is checked in it, and
+    a new spreadsheet's first sheet is named in it too.
+  * The ribbon is in Brazilian Portuguese, Simplified or Traditional Chinese
+    or Filipino when that is your language. It was in European Portuguese or
+    English.
+  * Shutting down while a part of Office is being installed in the background
+    lets it finish, instead of leaving updates blocked.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 12:30:00 +0000
+
+wildos-office (0.1.25) trixie; urgency=medium
+
+  * Language on Write's and Slides' Review tab, Contents on Write's
+    References tab, Wrap text in Write, Fill in Tables and Text box in
+    Write no longer crash the app. The first four open their menu, and
+    Text box draws one.
+  * The arrows beside Merge and centre, Insert, Delete, Format, Clear,
+    Sort and Find in Tables open a menu. Buttons that have no menu no
+    longer show an arrow.
+  * Discarding the documents after a crash goes to the start screen of
+    Write, Tables or Slides, not LibreOffice's Start Center.
+  * The Home tab starts with Paste. Undo and Redo are beside the File
+    button only.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 10:38:40 +0000
+
+wildos-office (0.1.23) trixie; urgency=medium
+
+  * Write, Tables and Slides call themselves Onyz OS Office everywhere
+    inside: dialogs, messages, tooltips, About, the Start Center and the
+    start-up picture, in every language, and no longer show LibreOffice's
+    donation, Get involved, feedback or What's new links. Writer, Calc
+    and Impress read as Write, Tables and Slides there too, the "Get more
+    online" buttons that led to LibreOffice's website are gone, and the
+    start-up picture's progress bar is in the Onyz OS accent.
+  * File has About Onyz OS Office, and Help opens the Onyz OS help
+    article for Write, Tables and Slides.
+  * Word, Excel and PowerPoint files you save name Onyz OS Office as the
+    program that saved them.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 21 Dec 2026 11:26:53 +0000
+
+wildos-office (0.1.22) trixie; urgency=medium
+
+  * The ribbon's tabs and group names, File, Find a command and the File
+    menu are translated into every Onyz OS language, and Save's tooltip
+    and other renamed buttons' tooltips follow the display language.
+  * File > Close, Ctrl+W and Ctrl+F4 close the document and bring back the
+    app's start screen instead of LibreOffice's Start Center.
+  * The menu bar no longer appears above the ribbon after full screen.
+  * Long translations of the start screen's rail buttons are cut short
+    with a tooltip instead of running past the rail.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 20 Dec 2026 10:50:00 +0000
+
+wildos-office (0.1.21) trixie; urgency=medium
+
+  * The start screen's Recent list writes dates in the regional format
+    chosen in Settings instead of always day first, with day names in the
+    display language.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 18 Dec 2026 14:58:21 +0000
+
+wildos-office (0.1.20) trixie; urgency=medium
+
+  * Table, Picture and Shape tabs only show while one is selected, in the
+    accent colour; Save, Undo and Redo next to File.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 14:13:42 +0000
+
+wildos-office (0.1.19) trixie; urgency=medium
+
+  * Table, Picture and Shape tabs appear when you select one, Undo is on
+    Home, right-click menus are shorter, recovery every three minutes,
+    closer fonts for Aptos documents, one splash on opening.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 11:30:06 +0000
+
+wildos-office (0.1.18) trixie; urgency=medium
+
+  * Write, Tables and Slides open in the display language chosen in
+    Settings > Time and language when its LibreOffice language pack is
+    installed, even with a regional format in another language.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 09:12:39 +0000
+
+wildos-office (0.1.17) trixie; urgency=medium
+
+  * A search in Write, Tables or Slides stops as soon as a newer one
+    starts, instead of running on in the background.
+  * The Slides templates are translated into every language.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 15 Dec 2026 16:16:46 +0000
+
+wildos-office (0.1.16) trixie; urgency=medium
+
+  * Slides has five templates to start from: Pitch, Project update,
+    Lesson, Event and Quarterly review. Each has a title and section
+    design and a content design, so slides you add match the rest.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 13 Dec 2026 18:15:00 +0000
+
+wildos-office (0.1.15) trixie; urgency=medium
+
+  * Read aloud in Write, Tables and Slides reads text in its own
+    language, and in British or American English as the document's
+    language says.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 09 Dec 2026 18:30:00 +0000
+
+wildos-office (0.1.14) trixie; urgency=medium
+
+  * Write, Tables and Slides read aloud in the voice chosen for the PC,
+    as Word does: Review > Read aloud or Ctrl+Alt+Space reads the
+    selection, or everything from the cursor on (in Slides, from the slide
+    shown), and pressing it again stops. Read aloud and Stop reading are
+    on the right-click menu too.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 09 Dec 2026 15:00:00 +0000
+
+wildos-office (0.1.13) trixie; urgency=medium
+
+  * The Store pages for Write, Tables and Slides have a description and
+    screenshots.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 03 Dec 2026 19:44:32 +0000
+
+wildos-office (0.1.12) trixie; urgency=medium
+
+  * In light mode a hover highlight fades in cleanly, without a grey
+    flicker as it starts.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 26 Nov 2026 10:24:59 +0000
+
+wildos-office (0.1.11) trixie; urgency=medium
+
+  * Moving the pointer along a list or menu lights one row at a time; the
+    row it leaves clears at once instead of fading out beside the next.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 23 Nov 2026 15:52:08 +0000
+
+wildos-office (0.1.10) trixie; urgency=medium
+
+  * Now also in Bengali, Bulgarian, Catalan, Croatian, Danish, Estonian,
+    Filipino, Finnish, Latvian, Lithuanian, Malay, Marathi, Norwegian,
+    Serbian, Slovak, Slovenian, Tamil, Telugu and Thai.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 20 Nov 2026 02:00:00 +0000
+
+wildos-office (0.1.9) trixie; urgency=medium
+
+  * Now also in Arabic, Chinese (Simplified and Traditional), Czech, Greek,
+    Hindi, Hungarian, Indonesian, Japanese, Korean, Brazilian Portuguese,
+    Romanian, Russian, Swedish, Turkish, Ukrainian and Vietnamese.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 19 Nov 2026 20:00:00 +0000
+
+wildos-office (0.1.8) trixie; urgency=medium
+
+  * Now also in Dutch, German, Spanish, Italian, Portuguese and Polish:
+    the display language chosen in Settings > Time and language applies
+    to this app.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 19 Nov 2026 14:00:00 +0000
+
+wildos-office (0.1.7) trixie; urgency=medium
+
+  * In Write, Tables and Slides, a click of the mouse wheel starts
+    scrolling by moving the mouse, instead of pasting.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 18 Nov 2026 09:30:00 +0000
+
+wildos-office (0.1.6) trixie; urgency=medium
+
+  * Slides, for presentations: LibreOffice Impress with the Onyz OS window,
+    ribbon, start screen and splash. PowerPoint files open with it and save
+    back as .pptx. It is its own package, wildos-slides, and a PC that
+    already has Write and Tables gets it once.
+  * Ribbon buttons show their short Onyz OS names (Picture, Shapes, Page
+    break) with British English installed too: LibreOffice's own language
+    pack was putting its names back.
+  * Removing one of the three apps can no longer stop the others starting:
+    each app's own LibreOffice settings now come with that app.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 17 Nov 2026 16:00:00 +0000
+
+wildos-office (0.1.5) trixie; urgency=medium
+
+  * Translatable, and in French: the display language chosen in
+    Settings > Time and language now applies to this app.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 15 Nov 2026 00:15:00 +0000
+
+wildos-office (0.1.4) trixie; urgency=medium
+
+  * Write and Tables are their own packages, wildos-write and
+    wildos-tables, so either can be uninstalled and put back on its own.
+    A PC updating from before gets both.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 13 Nov 2026 13:28:50 +0000
+
+wildos-office (0.1.3) trixie; urgency=medium
+
+  * No navy left: surfaces, glass, shadows and the logo tile use the
+    same neutral greys as the rest of Onyz OS.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 22:40:26 +0000
+
+wildos-office (0.1.2) trixie; urgency=medium
+
+  * Every Write and Tables ribbon tab follows the design: Home gains Grow
+    and Shrink font, Clear formatting, Borders and an Editing group;
+    Insert gains Pages; Layout gains Page, Watermark and Remove breaks;
+    References gains Citations and Index; Review gains Language.
+  * View's Show items are checkboxes, the ribbon folds to its tab row with
+    the chevron at its right, and the style gallery has up, down and
+    expand at its right.
+  * Ribbon icons follow the text colour instead of the accent.
+  * File > Recent shows each file's app icon, folder and date, for Write
+    and Tables files together.
+  * Save as, Save a copy, Open and Export use the Onyz OS file dialog.
+  * Print shows its preview on the left with the printer, copies, pages,
+    sides and page set-up on the right, and the rest under More options.
+  * Dialogs: 32 px buttons and fields, the main button filled with the
+    accent, plain group headings and underline tabs.
+  * Tables: Margins opens Page settings on the Page tab.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 16:59:02 +0000
+
+wildos-office (0.1.1) trixie; urgency=medium
+
+  * The start screens' Today times follow the regional format and the
+    12-hour or 24-hour clock chosen in Settings > Date and time, where
+    they were always on the 24-hour clock.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 14:31:15 +0000
+
+wildos-office (0.1.0) trixie; urgency=medium
+
+  * Write and Tables: LibreOffice Writer and Calc dressed as Onyz OS apps,
+    with their own start screens, Onyz OS ribbons and Word and Excel
+    formats by default.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 10 Nov 2026 10:00:00 +0000

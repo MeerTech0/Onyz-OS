@@ -1,0 +1,94 @@
+wildos-proton (0.1.11) trixie; urgency=medium
+
+  * Games started from Heroic, Lutris or umu-launcher get what Steam games
+    get: full processor speed, large memory pages, no notifications, and the
+    gaming scheduler where it is on.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 16:41:38 +0000
+
+wildos-proton (0.1.10) trixie; urgency=medium
+
+  * Game mode gives everything 2 MB memory pages while a Steam game runs, on
+    PCs with 12 GB of memory or more, and puts the setting back after.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 16:05:00 +0000
+
+wildos-proton (0.1.9) trixie; urgency=medium
+
+  * Game mode can start a processor scheduler that keeps a Steam game ahead
+    of background work (scx_lavd) and stops it when the game closes. Off
+    unless it is turned on in Settings > Gaming.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 15:30:47 +0000
+
+wildos-proton (0.1.8) trixie; urgency=medium
+
+  * GE-Proton 11-19 in place of 11-15: fixes wrong graphics that 11-15
+    brought to some games, controllers that weren't found again after being
+    plugged back in, and full screen games minimising themselves.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 11:35:00 +0000
+
+wildos-proton (0.1.7) trixie; urgency=medium
+
+  * Starting a game no longer asks whether to close your Windows apps.
+    Windows mode is only shut down for a game when no Windows apps are
+    open; with one open, the game starts straight away and Windows mode
+    keeps running.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 21 Dec 2026 13:13:31 +0000
+
+wildos-proton (0.1.6) trixie; urgency=medium
+
+  * Starting a Steam game shuts Windows mode down first if it is running or
+    paused, so the game gets the memory Windows holds. The game waits while
+    Windows shuts down, which asks about unsaved work in Windows apps first.
+    A native Linux game can't wait, so Windows shuts down as it starts.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 10 Dec 2026 23:30:00 +0000
+
+wildos-proton (0.1.5) trixie; urgency=medium
+
+  * Game mode's helper, which watches for a Steam game all session, uses a
+    fraction of the memory it did.
+  * The PC no longer stays on Performance after a game when the power
+    service is slow to answer.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 10 Dec 2026 18:00:00 +0000
+
+wildos-proton (0.1.4) trixie; urgency=medium
+
+  * Games hold notifications back only while "When playing a game" is on
+    in Settings > System > Notifications.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 04 Dec 2026 18:00:00 +0000
+
+wildos-proton (0.1.3) trixie; urgency=medium
+
+  * Games show the performance overlay when it is on in Settings, with
+    Valve's Steam package as well as Steam from Flathub.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 03 Dec 2026 21:45:00 +0000
+
+wildos-proton (0.1.2) trixie; urgency=medium
+
+  * Game mode: while a Steam game runs, notifications wait until it closes,
+    and the Sticky Keys prompt and the Caps Lock and Num Lock card stay
+    away, so nothing takes the keyboard from the game.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 02 Dec 2026 19:25:23 +0000
+
+wildos-proton (0.1.1) trixie; urgency=medium
+
+  * The processor runs on Performance while a Steam game is open and goes
+    back to Balanced when it closes, as Windows gives games full speed.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 02 Dec 2026 19:16:01 +0000
+
+wildos-proton (0.1.0) trixie; urgency=medium
+
+  * Windows games in Steam run the way they do on Windows: mods load, HDR
+    works on an HDR screen, and games installed in Windows play without
+    being copied.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 30 Nov 2026 21:00:00 +0000

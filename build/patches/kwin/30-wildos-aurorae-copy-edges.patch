@@ -1,0 +1,187 @@
+Description: Copy only the edges of a window's title bar image from the GPU
+ The image is the size of the whole window, of which only the title bar, the
+ borders and the shadow are ever drawn. Reading back the rest held KWin up for
+ longer than a frame on a large window at 200%.
+Author: ritesh-777
+Bug: https://github.com/wildorigins/wildos/issues/753
+Forwarded: no
+--- a/src/effect/offscreenquickview.cpp
++++ b/src/effect/offscreenquickview.cpp
+@@ -32,6 +32,10 @@
+ #include <QTimer>
+ #include <private/qeventpoint_p.h> // for QMutableEventPoint
+ 
++#include <algorithm>
++#include <cmath>
++#include <epoxy/gl.h>
++
+ namespace KWin
+ {
+ 
+@@ -56,6 +60,11 @@
+ 
+     std::optional<qreal> m_explicitDpr;
+ 
++    // the part of the image nobody looks at, in logical coordinates
++    QRectF m_unusedImageArea;
++    // the part of m_image that has not been filled in, in native pixels
++    QRect m_imageHole;
++
+     QList<QEventPoint> touchPoints;
+     QSet<uint32_t> acceptedTouchPoints;
+     QPointingDevice *touchDevice;
+@@ -64,6 +73,7 @@
+     Qt::MouseButton lastMousePressButton = Qt::NoButton;
+ 
+     void releaseResources();
++    void readImage(qreal dpr);
+ 
+     void updateTouchState(Qt::TouchPointState state, qint32 id, const QPointF &pos);
+ };
+@@ -189,6 +199,18 @@
+     d->m_explicitDpr = dpr;
+ }
+ 
++void OffscreenQuickView::setUnusedImageArea(const QRectF &area)
++{
++    if (d->m_unusedImageArea == area) {
++        return;
++    }
++    d->m_unusedImageArea = area;
++    // Something that was skipped before might be needed now.
++    if (d->m_useBlit && !d->m_image.isNull() && d->m_automaticRepaint) {
++        d->m_repaintTimer->start();
++    }
++}
++
+ void OffscreenQuickView::handleSceneChanged()
+ {
+     if (d->m_automaticRepaint) {
+@@ -216,6 +238,7 @@
+ 
+     bool usingGl = d->m_glcontext != nullptr;
+     OpenGlContext *previousContext = OpenGlContext::currentContext();
++    qreal dpr = 1.0;
+ 
+     if (usingGl) {
+         if (!d->m_glcontext->makeCurrent(d->m_offscreenSurface.get())) {
+@@ -223,7 +246,7 @@
+             return;
+         }
+ 
+-        qreal dpr = d->m_view->screen() ? d->m_view->screen()->devicePixelRatio() : 1.0;
++        dpr = d->m_view->screen() ? d->m_view->screen()->devicePixelRatio() : 1.0;
+         if (d->m_explicitDpr.has_value()) {
+             dpr = d->m_explicitDpr.value();
+         }
+@@ -266,7 +289,7 @@
+ 
+     if (d->m_useBlit) {
+         if (usingGl) {
+-            d->m_image = d->m_fbo->toImage();
++            d->readImage(dpr);
+             d->m_image.setDevicePixelRatio(d->m_view->effectiveDevicePixelRatio());
+         } else {
+             d->m_image = d->m_view->grabWindow();
+@@ -508,6 +531,64 @@
+     Q_EMIT geometryChanged(oldGeometry, rect);
+ }
+ 
++void OffscreenQuickView::Private::readImage(qreal dpr)
++{
++    const QSize size = m_fbo->size();
++
++    // Round inwards and keep a margin of one pixel, in case the edge gets filtered.
++    const int holeLeft = std::ceil(m_unusedImageArea.left() * dpr) + 1;
++    const int holeTop = std::ceil(m_unusedImageArea.top() * dpr) + 1;
++    const int holeRight = std::floor(m_unusedImageArea.right() * dpr) - 1;
++    const int holeBottom = std::floor(m_unusedImageArea.bottom() * dpr) - 1;
++    const QRect hole = QRect(holeLeft, holeTop, holeRight - holeLeft, holeBottom - holeTop) & QRect(QPoint(0, 0), size);
++
++    // Reading BGRA is not guaranteed to work with OpenGL ES.
++    if (hole.isEmpty() || m_glcontext->isOpenGLES()) {
++        m_image = m_fbo->toImage();
++        m_imageHole = QRect();
++        return;
++    }
++
++    if (m_image.size() != size || m_image.format() != QImage::Format_ARGB32_Premultiplied || m_imageHole != hole) {
++        m_image = QImage(size, QImage::Format_ARGB32_Premultiplied);
++        if (m_image.isNull()) {
++            return;
++        }
++        m_image.fill(Qt::transparent);
++        m_imageHole = hole;
++    }
++
++    const int stride = m_image.bytesPerLine();
++    uchar *bits = m_image.bits();
++
++    m_fbo->bind();
++    glPixelStorei(GL_PACK_ROW_LENGTH, stride / 4);
++
++    const auto readRect = [&](const QRect &rect) {
++        if (rect.isEmpty()) {
++            return;
++        }
++        uchar *first = bits + qsizetype(rect.y()) * stride + rect.x() * 4;
++        glReadPixels(rect.x(), size.height() - rect.y() - rect.height(), rect.width(), rect.height(),
++                     GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, first);
++        // OpenGL starts with the bottom row, QImage with the top one.
++        const int rowLength = rect.width() * 4;
++        for (int i = 0, j = rect.height() - 1; i < j; ++i, --j) {
++            uchar *upper = first + qsizetype(i) * stride;
++            std::swap_ranges(upper, upper + rowLength, first + qsizetype(j) * stride);
++        }
++    };
++
++    const int holeEndX = hole.x() + hole.width();
++    const int holeEndY = hole.y() + hole.height();
++    readRect(QRect(0, 0, size.width(), hole.y()));
++    readRect(QRect(0, holeEndY, size.width(), size.height() - holeEndY));
++    readRect(QRect(0, hole.y(), hole.x(), hole.height()));
++    readRect(QRect(holeEndX, hole.y(), size.width() - holeEndX, hole.height()));
++
++    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
++}
++
+ void OffscreenQuickView::Private::releaseResources()
+ {
+     if (m_glcontext) {
+--- a/src/effect/offscreenquickview.h
++++ b/src/effect/offscreenquickview.h
+@@ -109,6 +109,16 @@
+     void setDevicePixelRatio(qreal dpr);
+ 
+     /**
++     * Declares that nobody looks at the contents of the image inside @p area, in
++     * the logical coordinates of the view. With ExportMode::Image, that area may be
++     * skipped when the contents are copied from the GPU, and is transparent then.
++     *
++     * Use this if only the edges of a large view are needed. The default is an empty
++     * rectangle, which makes the whole image available.
++     */
++    void setUnusedImageArea(const QRectF &area);
++
++    /**
+      * Returns the current output of the scene graph
+      * @note The render context must valid at the time of calling
+      */
+--- a/src/plugins/kdecorations/aurorae/src/aurorae.cpp
++++ b/src/plugins/kdecorations/aurorae/src/aurorae.cpp
+@@ -331,11 +331,15 @@
+     if (m_view) {
+         auto resizeWindow = [this] {
+             QRectF rect(QPoint(0, 0), size());
++            // The window covers everything inside the borders.
++            QRectF windowArea = rect.marginsRemoved(borders());
+             if (m_padding && !window()->isMaximized()) {
++                windowArea.translate(m_padding->left(), m_padding->top());
+                 rect = rect.adjusted(-m_padding->left(), -m_padding->top(), m_padding->right(), m_padding->bottom());
+             }
+             // TODO what can we do about this?
+             m_view->setGeometry(rect.toRect());
++            m_view->setUnusedImageArea(windowArea.isValid() ? windowArea : QRectF());
+             updateBlur();
+         };
+         connect(this, &Decoration::bordersChanged, this, resizeWindow);

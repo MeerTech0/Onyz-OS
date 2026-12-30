@@ -1,0 +1,15 @@
+[Unit]
+Description=Finish what was chosen in the installer: %i
+# The account starts this for each item (first-setup user), with no
+# password (50-wildos-first-setup.rules); the item only runs when the
+# installer recorded it.
+ConditionPathExists=/etc/wildos/first-setup.json
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/wildos/first-setup system %i
+# Steam's download and apt can take a while on a slow line.
+TimeoutStartSec=2h
+Nice=5
+IOSchedulingClass=idle

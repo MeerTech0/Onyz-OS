@@ -1,0 +1,17 @@
+# Does what the disk unlock screen's "Other ways to start" list asks for, and
+# sets this PC's keyboard layout before the password is typed. Stops with
+# the rest of the start-up files when the real system takes over.
+
+[Unit]
+Description=Onyz OS disk unlock helper
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+After=systemd-modules-load.service
+Before=plymouth-start.service
+
+[Service]
+ExecStart=/usr/lib/wildos/unlock-helper
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+UMask=0077

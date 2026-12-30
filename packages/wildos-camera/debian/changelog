@@ -1,0 +1,19 @@
+wildos-camera (0.1.3) trixie; urgency=medium
+
+  * The app has a new icon, one solid object that reads clearly on the
+    taskbar.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 17:45:00 +0000
+
+wildos-camera (0.1.2) trixie; urgency=medium
+
+  * No loading splash: the window opens as soon as it is ready.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 13:07:37 +0000
+
+wildos-camera (0.1.0) trixie; urgency=medium
+
+  * Camera, a new app for taking a photo or a short video with the webcam,
+    with a timer. Photos go to Pictures and videos to Videos (D661).
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 12:00:00 +0000

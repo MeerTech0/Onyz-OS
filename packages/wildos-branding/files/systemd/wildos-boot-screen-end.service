@@ -1,0 +1,12 @@
+[Unit]
+Description=Close the start-up screen once the desktop has the display
+# Started by boot-handoff. A shutdown in these few seconds stops this first, so
+# the start-up screen is gone before the shutdown screen begins; left running
+# it would keep that one away and the disk from being closed.
+After=wildos-shutdown-splash.service
+Before=plymouth-poweroff.service plymouth-reboot.service plymouth-halt.service plymouth-kexec.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/sleep 8
+ExecStopPost=-/usr/bin/plymouth quit --retain-splash

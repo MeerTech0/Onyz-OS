@@ -1,0 +1,40 @@
+Description: Keep the colour depth limit a laptop's own panel started with
+ KWin lowers "max bpc" from the driver's 12 to 10 as it starts. On Intel
+ graphics that change alone needs a full modeset, so the panel goes black for
+ about a second at every start, though the depth in use is the same. Other
+ outputs keep KWin's own limits, which docks and adapters rely on.
+Forwarded: no
+--- a/src/backends/drm/drm_output.cpp
++++ b/src/backends/drm/drm_output.cpp
+@@ -44,6 +44,7 @@
+     : m_gpu(conn->gpu())
+     , m_pipeline(pipeline)
+     , m_connector(conn)
++    , m_startMaxBpc(conn->maxBpc.isValid() ? conn->maxBpc.value() : 0)
+ {
+     m_pipeline->setOutput(this);
+     if (m_gpu->atomicModeSetting() && ((!s_disableTripleBufferingSet && !m_gpu->isNVidia()) || (s_disableTripleBufferingSet && !s_disableTripleBuffering))) {
+@@ -383,7 +384,11 @@
+     } else if (props->colorPowerTradeoff.value_or(m_state.colorPowerTradeoff) == ColorPowerTradeoff::PreferAccuracy) {
+         m_pipeline->setMaxBpc(m_connector->mstPath().isEmpty() ? 16 : 8);
+     } else {
+-        m_pipeline->setMaxBpc(m_connector->mstPath().isEmpty() ? 10 : 8);
++        const uint32_t usual = m_connector->mstPath().isEmpty() ? 10 : 8;
++        // Lowering this on Intel graphics restarts a laptop's own panel, about
++        // a second of black at every start. It only caps the depth, which the
++        // driver already fits to the panel, so a higher cap there can stay.
++        m_pipeline->setMaxBpc(m_connector->isInternal() ? std::max(usual, m_startMaxBpc) : usual);
+     }
+     if (bt2020 || hdr || props->colorProfileSource.value_or(m_state.colorProfileSource) != ColorProfileSource::ICC) {
+         // ICC profiles don't support HDR (yet)
+--- a/src/backends/drm/drm_output.h
++++ b/src/backends/drm/drm_output.h
+@@ -91,6 +91,8 @@
+     DrmGpu *const m_gpu;
+     DrmPipeline *m_pipeline;
+     const std::shared_ptr<DrmConnector> m_connector;
++    // "max bpc" as it was before KWin set anything
++    const uint32_t m_startMaxBpc;
+ 
+     QTimer m_turnOffTimer;
+     DrmLease *m_lease = nullptr;

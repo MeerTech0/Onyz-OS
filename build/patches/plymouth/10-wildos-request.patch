@@ -1,0 +1,71 @@
+Description: Let a script theme ask for something to be done
+ The Wild OS disk unlock screen has a list behind Escape: the recovery key,
+ another keyboard layout, restart and shut down. A theme's script can draw
+ that but not do any of it. Plymouth.Request(text) writes one line to the
+ pipe /run/plymouth/request, which wildos-branding's unlock helper reads in
+ the start-up files. It gives 0 when nobody reads the pipe, and the theme
+ then offers no list.
+Forwarded: no
+--- a/src/plugins/splash/script/script-lib-plymouth.c
++++ b/src/plugins/splash/script/script-lib-plymouth.c
+@@ -32,7 +32,10 @@
+ #include <assert.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <fcntl.h>
+ #include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
+ 
+ #include "script-lib-plymouth.script.h"
+ 
+@@ -112,6 +115,36 @@
+         return script_return_obj (obj);
+ }
+ 
++/* Hands one line to whoever reads the request pipe. Gives 1 when it was
++ * taken, 0 when nobody is there, and never waits.
++ */
++#define REQUEST_PIPE "/run/plymouth/request"
++
++static script_return_t plymouth_request (script_state_t *state,
++                                         void           *user_data)
++{
++        char *text = script_obj_hash_get_string (state->local, "text");
++        char line[512];
++        struct stat info;
++        bool taken = false;
++        int length, fd;
++
++        length = snprintf (line, sizeof(line), "%s\n", text);
++        explicit_bzero (text, strlen (text));
++        free (text);
++
++        fd = open (REQUEST_PIPE, O_WRONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
++        if (fd >= 0) {
++                if (fstat (fd, &info) == 0 && S_ISFIFO (info.st_mode) &&
++                    info.st_uid == 0 && length < (int) sizeof(line))
++                        taken = write (fd, line, length) == length;
++                close (fd);
++        }
++        explicit_bzero (line, sizeof(line));
++
++        return script_return_obj (script_obj_new_number (taken ? 1 : 0));
++}
++
+ script_lib_plymouth_data_t *script_lib_plymouth_setup (script_state_t        *state,
+                                                        ply_boot_splash_mode_t mode,
+                                                        int                    refresh_rate,
+@@ -236,6 +269,12 @@
+                                     data,
+                                     NULL);
+         script_add_native_function (plymouth_hash,
++                                    "Request",
++                                    plymouth_request,
++                                    data,
++                                    "text",
++                                    NULL);
++        script_add_native_function (plymouth_hash,
+                                     "GetMode",
+                                     plymouth_get_mode,
+                                     data,

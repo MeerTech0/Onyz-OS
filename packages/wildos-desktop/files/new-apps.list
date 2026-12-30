@@ -1,0 +1,3 @@
+# Apps that joined Onyz OS after people had already installed it, one package
+# a line. Add a new one here as well as to Recommends in debian/control.
+wildos-camera

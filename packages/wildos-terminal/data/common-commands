@@ -1,0 +1,101 @@
+# Predicted when nothing in the history starts with what is typed. The first
+# match wins, so the most used comes first. Nothing here deletes files.
+sudo apt update
+sudo apt upgrade
+sudo apt install
+sudo apt remove
+sudo apt autoremove
+sudo systemctl restart
+sudo systemctl status
+sudo systemctl enable --now
+sudo systemctl disable --now
+sudo journalctl -b
+sudo dmesg
+sudo nano
+apt search
+apt show
+apt list --installed
+apt list --upgradable
+flatpak list
+flatpak update
+flatpak install flathub
+flatpak search
+flatpak run
+flatpak uninstall --unused
+systemctl status
+systemctl list-units --failed
+systemctl --user status
+systemd-analyze
+systemd-analyze blame
+systemd-analyze critical-chain
+journalctl -b
+journalctl -b -1
+journalctl -f
+journalctl -b -p err
+git status
+git add
+git commit -m
+git clone
+git pull
+git push
+git log --oneline
+git diff
+git checkout
+git branch
+ls -la
+ls -lh
+cd ..
+cd ~/Downloads
+cat /etc/os-release
+cat /proc/cpuinfo
+clear
+cp -r
+curl -fsSL
+df -h
+du -sh
+dpkg -l
+dpkg -S
+exit
+echo $PATH
+find . -name
+free -h
+grep -rn
+groups
+history
+hostname
+htop
+id
+ip addr
+ip route
+kill
+less
+lsblk
+lspci -k
+lsusb
+lsmod
+man
+mkdir -p
+mv
+nano
+nmcli device wifi list
+nmcli connection show
+nmcli device status
+passwd
+ping -c 4
+ps aux
+pwd
+python3 -m venv
+python3 --version
+ssh
+ssh-keygen -t ed25519
+scp
+tar -xf
+tar -czf
+top
+touch
+uname -a
+unzip
+uptime
+wget
+which
+whoami

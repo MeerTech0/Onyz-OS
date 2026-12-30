@@ -1,0 +1,27 @@
+wildos-installs (0.1.3) trixie; urgency=medium
+
+  * Installs made by Finishing your setup show on its own card, not as a
+    second install card.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 10:28:52 +0000
+
+wildos-installs (0.1.2) trixie; urgency=medium
+
+  * The install window is in your language.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 11:00:56 +0000
+
+wildos-installs (0.1.1) trixie; urgency=medium
+
+  * Install progress keeps starting during long downloads instead of hitting
+    systemd's start limit (#250).
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 17 Dec 2026 21:30:00 +0000
+
+wildos-installs (0.1.0) trixie; urgency=medium
+
+  * New: a service that follows every install on the PC (the Store,
+    Settings, apt in a terminal, Steam's setup and Onyz OS's own driver
+    installs) and tells the desktop how far each one has got.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 04 Dec 2026 12:00:00 +0000

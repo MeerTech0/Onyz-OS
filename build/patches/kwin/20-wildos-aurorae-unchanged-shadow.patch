@@ -1,0 +1,98 @@
+Description: Make a title bar's shadow again only when it has changed
+ Every change in a title bar, a hover or a new title, put together a shadow
+ image the size of the window and compared it with the last one. Compare the
+ pixels it is made from instead.
+Author: ritesh-777
+Bug: https://github.com/wildorigins/wildos/issues/753
+Forwarded: no
+--- a/src/plugins/kdecorations/aurorae/src/aurorae.cpp
++++ b/src/plugins/kdecorations/aurorae/src/aurorae.cpp
+@@ -42,6 +42,9 @@
+ #include <QStandardPaths>
+ #include <QTimer>
+ 
++#include <algorithm>
++#include <cmath>
++
+ K_PLUGIN_FACTORY_WITH_JSON(AuroraeDecoFactory,
+                            "aurorae.json",
+                            registerPlugin<Aurorae::Decoration>();
+@@ -404,6 +407,35 @@
+     painter->drawImage(rect(), image, nativeContentRect);
+ }
+ 
++/**
++ * Fingerprint of everything the shadow is made from: the size of the buffer and
++ * the pixels of @p buffer that lie in the @p padding around the window.
++ */
++static size_t shadowFingerprint(const QImage &buffer, const QMarginsF &padding)
++{
++    const qreal dpr = buffer.devicePixelRatioF();
++    const int width = buffer.width();
++    const int height = buffer.height();
++    // Round towards the window, so that partially covered pixels are included.
++    const int left = std::clamp(int(std::ceil(padding.left() * dpr)), 0, width);
++    const int right = std::clamp(int(std::ceil(padding.right() * dpr)), 0, width - left);
++    const int top = std::clamp(int(std::ceil(padding.top() * dpr)), 0, height);
++    const int bottom = std::clamp(int(std::ceil(padding.bottom() * dpr)), 0, height - top);
++    const size_t bytesPerPixel = buffer.depth() / 8;
++
++    size_t hash = qHashMulti(0, width, height, dpr, int(buffer.format()));
++    for (int y = 0; y < height; ++y) {
++        const uchar *line = buffer.constScanLine(y);
++        if (y < top || y >= height - bottom) {
++            hash = qHashBits(line, width * bytesPerPixel, hash);
++        } else {
++            hash = qHashBits(line, left * bytesPerPixel, hash);
++            hash = qHashBits(line + (width - right) * bytesPerPixel, right * bytesPerPixel, hash);
++        }
++    }
++    return hash;
++}
++
+ void Decoration::updateShadow()
+ {
+     if (!m_view) {
+@@ -423,6 +455,15 @@
+         const QImage m_buffer = m_view->bufferAsImage();
+         const qreal dpr = m_buffer.devicePixelRatioF();
+ 
++        // The buffer is repainted for every change of the decoration, for example
++        // when the caption changes. Most of them do not touch the shadow, so avoid
++        // assembling and comparing a new shadow image for those.
++        const size_t fingerprint = shadowFingerprint(m_buffer, *m_padding);
++        if (!updateShadow && m_shadowFingerprint == fingerprint) {
++            return;
++        }
++        m_shadowFingerprint = fingerprint;
++
+         QImage img(m_buffer.size() / m_buffer.devicePixelRatioF(), QImage::Format_ARGB32_Premultiplied);
+         QSizeF imageSize = m_buffer.size() / m_buffer.devicePixelRatioF();
+         img.fill(Qt::transparent);
+@@ -453,6 +494,7 @@
+             setShadow(s);
+         }
+     } else {
++        m_shadowFingerprint.reset();
+         if (oldShadow) {
+             setShadow(nullptr);
+         }
+--- a/src/plugins/kdecorations/aurorae/src/aurorae.h
++++ b/src/plugins/kdecorations/aurorae/src/aurorae.h
+@@ -12,6 +12,8 @@
+ #include <QElapsedTimer>
+ #include <QVariant>
+ 
++#include <optional>
++
+ class QQmlComponent;
+ class QQmlContext;
+ class QQmlEngine;
+@@ -80,6 +82,7 @@
+     QString m_themeName;
+ 
+     std::unique_ptr<KWin::OffscreenQuickView> m_view;
++    std::optional<size_t> m_shadowFingerprint; // identifies the pixels shadow() was created from
+ };
+ 
+ class ThemeProvider : public KDecoration3::DecorationThemeProvider

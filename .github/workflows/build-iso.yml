@@ -1,0 +1,100 @@
+name: Build Onyz OS ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.1.0-onyz). Leave empty to only build artifact."
+        required: false
+        default: "v0.1.0-onyz"
+      use_upstream_rebuilds:
+        description: "Reuse compatible upstream patched rebuilds to speed up build (recommended)"
+        type: boolean
+        required: false
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Free disk space on runner
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
+          sudo docker image prune --all --force || true
+          sudo apt-get clean
+          df -h
+
+      - name: Checkout Onyz OS
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare cache directories
+        run: |
+          mkdir -p out .cache/apt .cache/rebuilds
+
+      - name: Build Onyz OS ISO
+        env:
+          WILDOS_BUILD_MEMORY: 12g
+          WILDOS_CACHE: ${{ github.workspace }}/.cache/apt
+          WILDOS_REBUILDS: ${{ github.workspace }}/.cache/rebuilds
+          WILDOS_REBUILDS_FROM: ${{ inputs.use_upstream_rebuilds == false && '' || 'https://deb.wildos.io' }}
+        run: |
+          chmod +x build-iso.sh tools/*.sh build/*.sh build/iso/*.sh build/hooks/*.sh packages/*/debian/rules 2>/dev/null || true
+          ./build-iso.sh
+
+      - name: Inspect built ISO
+        id: iso
+        run: |
+          ls -lh out/
+          ISO_FILE=$(ls out/onyz-os-*.iso | head -n 1)
+          SHA_FILE="${ISO_FILE}.sha256"
+          SIZE_BYTES=$(stat -c%s "$ISO_FILE")
+          echo "iso_path=$ISO_FILE" >> "$GITHUB_OUTPUT"
+          echo "iso_name=$(basename "$ISO_FILE")" >> "$GITHUB_OUTPUT"
+          echo "sha_path=$SHA_FILE" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          cat "$SHA_FILE"
+
+      - name: Upload ISO build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: onyz-os-iso
+          path: |
+            out/onyz-os-*.iso
+            out/onyz-os-*.iso.sha256
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          ISO_PATH: ${{ steps.iso.outputs.iso_path }}
+          SHA_PATH: ${{ steps.iso.outputs.sha_path }}
+          SIZE_BYTES: ${{ steps.iso.outputs.size_bytes }}
+        run: |
+          LIMIT=2097152000
+          ASSETS="$SHA_PATH"
+          NOTE=""
+          if [ "$SIZE_BYTES" -le "$LIMIT" ]; then
+            ASSETS="$ISO_PATH $SHA_PATH"
+          else
+            echo "ISO exceeds 2 GiB GitHub Release single-asset limit ($SIZE_BYTES bytes); splitting for upload."
+            split -b 1900M -d "$ISO_PATH" "${ISO_PATH}.part"
+            ASSETS=$(ls "${ISO_PATH}.part"* "$SHA_PATH" | tr '\n' ' ')
+            NOTE="Note: The ISO exceeded GitHub Releases' 2 GiB per-file limit, so it is attached as split parts. Combine with: \`cat $(basename "$ISO_PATH").part* > $(basename "$ISO_PATH")\` (Linux/macOS) or \`copy /b $(basename "$ISO_PATH").part* $(basename "$ISO_PATH")\` (Windows cmd)."
+          fi
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "Onyz OS ${TAG}" \
+              --notes "Onyz OS — Created by Onyz Studio. Bootable Debian 13 (Trixie) + KDE Plasma 6 live ISO.\n\n${NOTE}" \
+              --latest
+          gh release upload "$TAG" $ASSETS --clobber

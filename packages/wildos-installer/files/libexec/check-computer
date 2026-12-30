@@ -1,0 +1,320 @@
+#!/usr/bin/python3
+"""Checks this computer before Onyz OS is installed, for the installer's
+"This PC" page. Prints one JSON object:
+
+  {"checks": [{"id", "status", "title", "detail", "args", "help"}...],
+   "alongsideBlocked": "", "windowsFound": bool, "machine": {...}}
+
+"machine" is what the Your setup step needs to know about this PC: memory,
+virtualisation, the Windows licence it came with, and how the installer was
+started (UEFI, Secure Boot, TPM), for Windows programs and anti-cheat.
+
+The texts are English; the page shows them translated, with "args" in place
+of %1, %2 in the detail (Language.text; tools/collect-strings.py hands them to
+the translators). So a sentence is always written out whole here, never put
+together from parts.
+
+status is "ok", "info" or "warn". A warning about a Windows setting (BitLocker,
+Fast Startup or hibernation, too little free space in Windows) blocks only
+"Keep Windows and add Onyz OS"; replacing Windows stays possible. Nothing here
+writes to a disk: NTFS volumes are only probed and read.
+
+Runs as root, from the installer, which reruns it for "Check again".
+"""
+
+import json
+import os
+import re
+import subprocess
+
+GB = 1000 ** 3
+NEEDED = 40 * GB
+# Room the alongside layout takes on top of the 40 GB: the new start-up
+# partition and some slack, as the partition module reckons it.
+MARGIN = 3 * GB
+
+
+def run(*args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def gb(n):
+    return round(n / GB)
+
+
+def live_medium():
+    """The disk the live system runs from, which is never a target."""
+    r = run("findmnt", "-n", "-o", "SOURCE", "/run/initramfs/live")
+    src = r.stdout.strip() if r and r.returncode == 0 else ""
+    if not src:
+        return ""
+    r = run("lsblk", "-n", "-o", "PKNAME", src)
+    return "/dev/" + r.stdout.strip() if r and r.stdout.strip() else src
+
+
+def partitions():
+    r = run("lsblk", "-J", "-b", "-p", "-o", "NAME,TYPE,FSTYPE,SIZE,RM,RO,PKNAME,PARTLABEL,LABEL,PARTTYPE")
+    if not r or r.returncode != 0:
+        return [], []
+    data = json.loads(r.stdout)
+    skip = live_medium()
+    disks, parts = [], []
+    # Loop devices only for testing the installer against disk images.
+    types = ("disk", "loop") if os.environ.get("WILDOS_CHECK_LOOP") else ("disk",)
+    for d in data.get("blockdevices", []):
+        if d.get("type") not in types or d.get("rm") in (True, "1") or d.get("ro") in (True, "1"):
+            continue
+        if d["name"] == skip:
+            continue
+        disks.append(d)
+        for p in d.get("children", []) or []:
+            if p.get("type") in ("part", "loop"):
+                parts.append(p)
+    return disks, parts
+
+
+def fstype(part):
+    """lsblk's answer, or blkid's when lsblk has no udev data to go on."""
+    if not part.get("fstype"):
+        r = run("blkid", "-o", "value", "-s", "TYPE", part["name"])
+        part["fstype"] = r.stdout.strip() if r and r.returncode == 0 else ""
+    return part["fstype"]
+
+
+def is_bitlocker(part):
+    if fstype(part).lower() == "bitlocker":
+        return True
+    try:
+        with open(part["name"], "rb") as f:
+            return f.read(11)[3:11] == b"-FVE-FS-"
+    except OSError:
+        return False
+
+
+def ntfs_state(dev):
+    """0 fine, 14 hibernated (Fast Startup or hibernation), 15 not shut down cleanly."""
+    r = run("ntfs-3g.probe", "--readwrite", dev)
+    return r.returncode if r else 0
+
+
+def ntfs_free(dev):
+    """Bytes Windows could give up, from ntfsresize's smallest possible size."""
+    r = run("ntfsresize", "--info", "--force", "--no-action", dev)
+    if not r:
+        return None
+    size = re.search(r"Current volume size: (\d+) bytes", r.stdout)
+    least = re.search(r"You might resize at (\d+) bytes", r.stdout)
+    if size and least:
+        return int(size.group(1)) - int(least.group(1))
+    return None
+
+
+def is_recovery(part):
+    label = ((part.get("partlabel") or "") + " " + (part.get("label") or "")).lower()
+    return "recovery" in label or (part.get("parttype") or "").lower() == "de94bba4-06d1-4d40-a16a-bfd50179d6ac" \
+        or int(part.get("size") or 0) < 3 * GB
+
+
+def secure_boot():
+    if not os.path.isdir("/sys/firmware/efi"):
+        return None
+    path = "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+    try:
+        with open(path, "rb") as f:
+            return f.read()[-1] == 1
+    except OSError:
+        return False
+
+
+def memory_gb():
+    """Installed memory in whole GB. Firmware and graphics keep a share, so a
+    16 GB PC reports about 15.5 GiB; rounding up to the even number puts it
+    back where people expect it."""
+    try:
+        with open("/proc/meminfo") as f:
+            kb = int(next(l for l in f if l.startswith("MemTotal:")).split()[1])
+    except (OSError, StopIteration, ValueError):
+        return 0
+    gib = kb / 1024 / 1024
+    return int(-(-gib // 2) * 2) if gib > 2 else round(gib)
+
+
+def virtualisation():
+    """True when the processor can run Windows mode's virtual machine now.
+    The flag alone is not enough: firmware can switch it off and leave the
+    flag showing, and then KVM refuses to load."""
+    try:
+        flags = open("/proc/cpuinfo").read()
+    except OSError:
+        return False
+    if not re.search(r"\b(vmx|svm)\b", flags):
+        return False
+    if not os.path.exists("/dev/kvm"):
+        run("modprobe", "kvm_intel" if re.search(r"\bvmx\b", flags) else "kvm_amd")
+    return os.path.exists("/dev/kvm")
+
+
+def tpm2():
+    try:
+        return open("/sys/class/tpm/tpm0/tpm_version_major").read().strip() == "2"
+    except OSError:
+        return False
+
+
+def windows_licence(ntfs):
+    """"pro", "home" or "" for the Windows this PC came with. The edition
+    comes from the registry of the Windows on the disk, read through a
+    read-only mount, as Windows mode reads it; without one, a key in the
+    firmware says only that there is a licence, not which."""
+    where = "/run/wildos-installer/windows-probe"
+    try:
+        os.makedirs(where, exist_ok=True)
+        # In a view of its own: the installer looks for disks meanwhile, and
+        # offers nothing on one it finds mounted.
+        os.unshare(os.CLONE_NEWNS)
+    except OSError:
+        return ""
+    r = run("mount", "--make-rprivate", "/")
+    if not r or r.returncode != 0:
+        return ""
+    for part in ntfs:
+        r = run("mount", "-t", "ntfs3", "-o", "ro,nodev,nosuid,noexec", part["name"], where)
+        if not r or r.returncode != 0:
+            continue
+        try:
+            hive = os.path.join(where, "Windows/System32/config/SOFTWARE")
+            if os.path.isfile(hive):
+                r = run("hivexget", hive, r"\Microsoft\Windows NT\CurrentVersion", "EditionID")
+                edition = (r.stdout.strip() if r else "").lower()
+                if edition:
+                    return "home" if edition.startswith("core") or edition == "home" else "pro"
+        finally:
+            run("umount", where)
+    return ""
+
+
+def has_firmware_key():
+    return os.path.exists("/sys/firmware/acpi/tables/MSDM")
+
+
+def power():
+    """"mains", "battery" or "unknown"."""
+    base = "/sys/class/power_supply"
+    mains, battery = False, False
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return "unknown"
+    for n in names:
+        try:
+            kind = open(os.path.join(base, n, "type")).read().strip()
+        except OSError:
+            continue
+        if kind == "Battery":
+            battery = True
+        elif kind in ("Mains", "USB"):
+            try:
+                if open(os.path.join(base, n, "online")).read().strip() == "1":
+                    mains = True
+            except OSError:
+                pass
+    if mains or not battery:
+        return "mains"
+    return "battery"
+
+
+def main():
+    disks, parts = partitions()
+    checks = []
+    blocked = ""
+
+    bitlocker = [p for p in parts if is_bitlocker(p)]
+    ntfs = [p for p in parts if fstype(p) == "ntfs" and not is_recovery(p)]
+    windows = max(ntfs + bitlocker, key=lambda p: int(p.get("size") or 0), default=None)
+
+    if bitlocker:
+        blocked = blocked or "bitlocker"
+        checks.append({
+            "id": "bitlocker", "status": "warn",
+            "title": "Windows is using BitLocker",
+            "detail": "Windows' own drive encryption. Suspend it in Windows so its drive can be made smaller.",
+            "help": "bitlocker"})
+
+    states = {p["name"]: ntfs_state(p["name"]) for p in ntfs}
+    if any(s == 14 for s in states.values()):
+        blocked = blocked or "faststartup"
+        checks.append({
+            "id": "faststartup", "status": "warn",
+            "title": "Windows Fast Startup is on",
+            "detail": "It keeps Windows half asleep, which can damage files opened from another system.",
+            "help": "faststartup"})
+    elif any(s == 15 for s in states.values()):
+        blocked = blocked or "dirty"
+        checks.append({
+            "id": "dirty", "status": "warn",
+            "title": "Windows did not shut down fully",
+            "detail": "Its drive is still marked as in use, so it can't be made smaller yet. Shut Windows down properly first.",
+            "help": "dirty"})
+
+    # ntfsresize reads a hibernated volume's size without changing it.
+    if windows is not None and windows not in bitlocker:
+        free = ntfs_free(windows["name"])
+        if free is not None and free >= NEEDED + MARGIN:
+            checks.append({"id": "space", "status": "ok", "title": "Enough space",
+                           "detail": "%1 GB free on Windows (C:). Onyz OS needs 40 GB.", "args": [gb(free)]})
+        elif free is not None:
+            blocked = blocked or "space"
+            checks.append({
+                "id": "space", "status": "warn", "title": "Windows (C:) is nearly full",
+                "detail": "Windows has %1 GB free. Onyz OS needs 40 GB of it to sit alongside Windows.",
+                "args": [gb(free)],
+                "help": "space"})
+    elif windows is None:
+        biggest = max((int(d.get("size") or 0) for d in disks), default=0)
+        if biggest >= NEEDED:
+            checks.append({"id": "space", "status": "ok", "title": "Enough space",
+                           "detail": "Your %1 GB disk has room. Onyz OS needs 40 GB.", "args": [gb(biggest)]})
+        else:
+            checks.append({"id": "space", "status": "warn", "title": "Not enough space",
+                           "detail": "Onyz OS needs a disk of at least 40 GB. The biggest one here has %1 GB.",
+                           "args": [gb(biggest)], "help": "space"})
+
+    sb = secure_boot()
+    if sb is True:
+        checks.append({"id": "secureboot", "status": "ok", "title": "Secure Boot is on",
+                       "detail": "Onyz OS works with it, so leave it on."})
+    elif sb is False:
+        checks.append({"id": "secureboot", "status": "info", "title": "Secure Boot is off",
+                       "detail": "Onyz OS works either way. You don't need to change it."})
+    else:
+        checks.append({"id": "secureboot", "status": "info", "title": "This PC starts in legacy BIOS mode",
+                       "detail": "Onyz OS installs this way too. There is nothing to change."})
+
+    if power() == "battery":
+        checks.append({"id": "power", "status": "warn", "title": "Running on battery",
+                       "detail": "Plug the computer in before you install. If the battery runs out "
+                                 "halfway, Onyz OS will not start.", "help": ""})
+    else:
+        checks.append({"id": "power", "status": "ok", "title": "Plugged in",
+                       "detail": "Keep it plugged in until the install finishes."})
+
+    sorted_ntfs = sorted(ntfs, key=lambda p: -int(p.get("size") or 0))
+    machine = {
+        "memoryGB": memory_gb(),
+        "virtualisation": virtualisation(),
+        "licence": windows_licence(sorted_ntfs) or ("firmware" if has_firmware_key() else ""),
+        "uefi": sb is not None,
+        "secureBoot": sb is True,
+        "tpm2": tpm2(),
+    }
+    if os.environ.get("WILDOS_CHECK_MACHINE"):
+        machine.update(json.loads(os.environ["WILDOS_CHECK_MACHINE"]))
+    print(json.dumps({"checks": checks, "alongsideBlocked": blocked,
+                      "windowsFound": windows is not None, "machine": machine}))
+
+
+if __name__ == "__main__":
+    main()

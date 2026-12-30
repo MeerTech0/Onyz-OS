@@ -1,0 +1,12 @@
+[Unit]
+Description=Add apps that are new in Onyz OS
+
+[Service]
+Type=oneshot
+Environment=DEBIAN_FRONTEND=noninteractive
+ExecStart=/usr/libexec/wildos/new-apps
+Nice=10
+# A shutdown waits for it: stopped half way, dpkg blocks every later update.
+# SIGCONT leaves apt working, and it is only killed after the time below.
+KillSignal=SIGCONT
+TimeoutStopSec=5min

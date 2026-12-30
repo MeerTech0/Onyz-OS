@@ -1,0 +1,5 @@
+# Applies the Your setup answers to the new system. See main.py.
+type: "job"
+name: "wildossetup"
+interface: "python"
+script: "main.py"

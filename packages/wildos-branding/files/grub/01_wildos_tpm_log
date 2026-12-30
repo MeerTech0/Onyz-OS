@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stops GRUB noting down every line it runs in the security chip's log.
+#
+# With Secure Boot on, GRUB records each command and file of the start-up
+# menu there, about 20 KB of it. Firmware that keeps 64 KB, much of it taken by
+# its own Secure Boot lists, then has no room left for the kernel's entry and
+# the kernel prints an error at every start (#540). Nothing in Onyz OS reads
+# GRUB's entries: the disk's PIN is tied to Secure Boot's state alone, which
+# is recorded before GRUB starts, and the kernel's signature is still checked.
+set -e
+
+cat <<'EOF'
+if [ "$grub_platform" = "efi" ]; then
+	rmmod tpm
+fi
+EOF

@@ -1,0 +1,501 @@
+wildos-base (0.1.63) trixie; urgency=medium
+
+  * The start-up files are swapped in only once the new ones are complete, so
+    an update that is cut off or runs out of room leaves a PC that starts.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 15:40:25 +0000
+
+wildos-base (0.1.62) trixie; urgency=medium
+
+  * Less memory is kept in reserve, which gives a laptop with 16 GB about
+    0.45 GB back at rest.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 10:56:44 +0000
+
+wildos-base (0.1.61) trixie; urgency=medium
+
+  * Signing in on a text console shows Onyz OS's own message. Kicksecure's
+    named an account and password that don't exist here (#691).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 29 Dec 2026 09:54:11 +0000
+
+wildos-base (0.1.60) trixie; urgency=medium
+
+  * Start-up no longer waits for the start-up drive check of the emergency
+    switch-off.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 17:22:00 +0000
+
+wildos-base (0.1.59) trixie; urgency=medium
+
+  * Signing in no longer waits for the network service to finish starting,
+    about half a second on a laptop.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 28 Dec 2026 14:00:00 +0000
+
+wildos-base (0.1.58) trixie; urgency=medium
+
+  * Hibernate is no longer offered on PCs that aren't set up for it. The PC
+    couldn't save its memory to so small a swap file or bring it back, and
+    trying could leave the screen black. A PC you set up to hibernate
+    yourself keeps it. Thanks to adamczak76-lang for the full log (#644).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 21:59:31 +0000
+
+wildos-base (0.1.57) trixie; urgency=medium
+
+  * Onyz OS starts with a picture on PCs with Ryzen 3000G, 3200G or 3400G
+    graphics, which could stay black after installing. Thanks to hacksterous
+    for finding which start-up option caused it (#475).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 17:02:15 +0000
+
+wildos-base (0.1.56) trixie; urgency=medium
+
+  * Shift + Alt switches the keyboard layout as Alt + Shift does, whichever
+    is pressed first. Thanks to 6y6oH (#615).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 12:28:00 +0000
+
+wildos-base (0.1.55) trixie; urgency=medium
+
+  * Room for eight times as many file watchers, so the desktop keeps noticing
+    changes with several code editors or containers open.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 27 Dec 2026 03:25:00 +0000
+
+wildos-base (0.1.54) trixie; urgency=medium
+
+  * ddcutil comes from Debian's backports. 2.2.0 could freeze power
+    management when a screen went off or was unplugged, which took power
+    modes, screen off and brightness with it until the next sign-in (D362).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 21:30:00 +0000
+
+wildos-base (0.1.53) trixie; urgency=medium
+
+  * Virtual machines start in GNOME Boxes, which wasn't allowed to raise a
+    limit of its own (#585).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 26 Dec 2026 15:20:00 +0000
+
+wildos-base (0.1.52) trixie; urgency=medium
+
+  * The sign-in screen no longer waits for the network, as it had since
+    0.1.45: mounting Windows shares made it wait for a service for network
+    drives, which is on in every install and almost never used.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 25 Dec 2026 12:22:59 +0000
+
+wildos-base (0.1.51) trixie; urgency=medium
+
+  * A copy to a USB drive holds at most 64 MB of waiting writes.
+  * No link power saving on MediaTek MT7921 and MT7922 Wi-Fi, which could
+    drop the connection.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 16:56:21 +0000
+
+wildos-base (0.1.50) trixie; urgency=medium
+
+  * A kernel memory monitor nothing used is off. It had taken 30 minutes of
+    processor time in 7 hours on one PC.
+  * Memory is freed in the background sooner, so apps and games are held up
+    less when a lot is needed at once.
+  * memory-mode turns 2 MB memory pages on for everything while a game runs
+    (wildos-proton's wildos-game-memory.service).
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 15:45:32 +0000
+
+wildos-base (0.1.49) trixie; urgency=medium
+
+  * Wi-Fi networks saved as WPA3 only that never connected are changed to
+    take WPA2 as well, so older laptops join them without forgetting the
+    network first (#506).
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 13:10:00 +0000
+
+wildos-base (0.1.48) trixie; urgency=medium
+
+  * Wi-Fi uses the channels and power allowed in the PC's country, worked out
+    from its time zone without going online. Before, it kept to the limits
+    that are legal everywhere.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 10:40:00 +0000
+
+wildos-base (0.1.47) trixie; urgency=medium
+
+  * "Set time automatically" turned off in Settings stays off after an
+    update, which switched it back on and moved the clock.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 24 Dec 2026 10:15:00 +0000
+
+wildos-base (0.1.46) trixie; urgency=medium
+
+  * A TPM that the firmware lists but the kernel never starts holds start-up
+    for 10 seconds instead of three minutes (#477).
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 23 Dec 2026 19:15:00 +0000
+
+wildos-base (0.1.45) trixie; urgency=medium
+
+  * Windows shares (cifs or smb3) added to /etc/fstab mount at start-up and
+    with "sudo mount -a", where they said "cifs filesystem not supported by
+    the system" before (#465, #430). The kernel's SMB client stays off on
+    PCs without such a line.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 23 Dec 2026 11:30:00 +0000
+
+wildos-base (0.1.44) trixie; urgency=medium
+
+  * The huge page setting for the Best performance power mode is applied at
+    every start again; systemd could leave it out to break a loop (#450).
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 23 Dec 2026 10:20:00 +0000
+
+wildos-base (0.1.43) trixie; urgency=medium
+
+  * Onyz OS's Flatpak, which starts apps reliably at sign-in, gives way to a
+    newer one from Debian, as those are mostly security fixes (#444).
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 17:36:33 +0000
+
+wildos-base (0.1.42) trixie; urgency=medium
+
+  * PCs installed from the first images get the translations of the programs
+    they update, which were left out to save space.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 22 Dec 2026 11:00:56 +0000
+
+wildos-base (0.1.40) trixie; urgency=medium
+
+  * "mount -t ntfs3" and fstab lines written for ntfs3 on other systems
+    work, with the kernel's own NTFS driver, where they said "unknown
+    filesystem type" before (#398). A drive Windows left hibernated or did
+    not shut down cleanly is opened by ntfs-3g instead, read-only, so
+    nothing Windows had open is lost. Drives opened in Files keep using
+    ntfs-3g.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 21 Dec 2026 10:37:41 +0000
+
+wildos-base (0.1.39) trixie; urgency=medium
+
+  * Scroll Lock turns its keyboard light on and off, so keyboards whose
+    backlight follows that light can be lit up with Scroll Lock, as on
+    Windows (#372).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 20 Dec 2026 13:26:35 +0000
+
+wildos-base (0.1.38) trixie; urgency=medium
+
+  * The start-up menu shown after a start that did not finish counts down
+    from eight seconds, so about five are left once the monitor has found
+    the menu's mode (#348).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 22:41:25 +0000
+
+wildos-base (0.1.37) trixie; urgency=medium
+
+  * A Brave Beta or Nightly source left behind without its key file, after
+    Brave's own package was removed, is switched off, so updates stop
+    warning that it could not be checked.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 21:23:01 +0000
+
+wildos-base (0.1.36) trixie; urgency=medium
+
+  * A start that fails no longer strands the PC at a bare grub> prompt.
+    Pressing Esc in the menu GRUB shows after a failed start went back
+    to the previous menu and then to the prompt. It now ends at a small
+    menu that opens either start-up menu or starts Onyz OS directly.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 14:05:00 +0000
+
+wildos-base (0.1.35) trixie; urgency=medium
+
+  * Signing in at a text console (Ctrl+Alt+F3) works again. Debian trixie
+    no longer treats the login program as essential, so the image build
+    left it out and the console went straight back to the username prompt
+    without asking for a password. Onyz OS now installs it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 19 Dec 2026 14:00:00 +0000
+
+wildos-base (0.1.34) trixie; urgency=medium
+
+  * SSH signs in with RSA keys again. The hardening only allowed ed25519
+    keys, so an RSA key was never sent and the server refused the login.
+    RSA keys now work with SHA-2 signatures; the old SHA-1 kind stays off.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 16 Dec 2026 20:23:48 +0000
+
+wildos-base (0.1.33) trixie; urgency=medium
+
+  * The PC no longer stops at a bare grub> prompt after an update. Two
+    writes of the start-up menu at the same moment could leave it empty;
+    the menu is now written one at a time, and only replaces the old one
+    once it is complete. The menu before it is kept, and GRUB opens that
+    one if the current menu is ever missing or empty.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 13 Dec 2026 12:00:00 +0000
+
+wildos-base (0.1.32) trixie; urgency=medium
+
+  * Intel graphics skip IOMMU translation only on Intel processors, and not
+    once anti-cheat is set up, as Easy Anti-Cheat refuses that setting.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 05 Dec 2026 14:45:00 +0000
+
+wildos-base (0.1.31) trixie; urgency=medium
+
+  * Starting the PC shows only the maker's logo and then the Onyz OS boot
+    screen: no text line or black console flashes up in between.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 04 Dec 2026 10:38:00 +0000
+
+wildos-base (0.1.30) trixie; urgency=medium
+
+  * Compressed memory can hold as much as the PC's RAM, up to 8 GB, instead
+    of half, so PCs with 8 GB or less swap to the disk later.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 04 Dec 2026 09:44:27 +0000
+
+wildos-base (0.1.29) trixie; urgency=medium
+
+  * Intel's built-in graphics skip the IOMMU's address translation at the
+    Standard protection level, as on stock Debian; the IOMMU still guards
+    against plugged-in devices. Strict and Maximum keep it on.
+  * The hard-lockup watchdog is off, freeing a performance counter on
+    every core.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 04 Dec 2026 09:34:21 +0000
+
+wildos-base (0.1.28) trixie; urgency=medium
+
+  * The Onyz OS update source reads the repository's 32-bit packages too, so
+    32-bit games can have the performance overlay.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 03 Dec 2026 22:30:00 +0000
+
+wildos-base (0.1.27) trixie; urgency=medium
+
+  * The firmware update service stops when it has nothing to do instead of
+    staying in memory all session.
+
+ -- Onyz OS Developers <dev@wildos.io>  Tue, 01 Dec 2026 17:32:05 +0000
+
+wildos-base (0.1.26) trixie; urgency=medium
+
+  * Apps that don't close when asked no longer hold shut down and sign out
+    for 90 seconds: they get 10, then are closed.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 30 Nov 2026 10:30:00 +0000
+
+wildos-base (0.1.25) trixie; urgency=medium
+
+  * Onyz OS starts in the screen mode that wildos-branding chooses for a
+    screen the firmware would stretch.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 29 Nov 2026 17:46:01 +0000
+
+wildos-base (0.1.24) trixie; urgency=medium
+
+  * The EFI partition is mounted with nofail, so a PC whose EFI partition got
+    a new ID (a Windows partition app, a firmware update) still starts.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 28 Nov 2026 16:06:15 +0000
+
+wildos-base (0.1.23) trixie; urgency=medium
+
+  * The clock is set from a time server by default, and Tor no longer runs
+    in the background unless Tor is picked in Settings > Date and time.
+  * Huge pages only for apps that ask for them, and for everything in the
+    Best performance power mode, so less memory is in use.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 28 Nov 2026 10:09:11 +0000
+
+wildos-base (0.1.22) trixie; urgency=medium
+
+  * The start-up menu passes on whether Num Lock should be on at the disk
+    unlock prompt.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 27 Nov 2026 11:40:46 +0000
+
+wildos-base (0.1.21) trixie; urgency=medium
+
+  * ThinkPad T460s laptops wake from sleep: the IOMMU, which this model's
+    firmware can't bring back after deep sleep, is off on them.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 26 Nov 2026 09:56:24 +0000
+
+wildos-base (0.1.20) trixie; urgency=medium
+
+  * Brave's repository is set up with Onyz OS's own copy of its key, so
+    Brave gets its updates and can be installed again after removing it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 23 Nov 2026 21:40:00 +0000
+
+wildos-base (0.1.19) trixie; urgency=medium
+
+  * 6th generation Intel processors (Skylake) keep AVX at Standard
+    protection. It was switched off on them, which crashed some apps and
+    slowed video.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 23 Nov 2026 13:54:37 +0000
+
+wildos-base (0.1.18) trixie; urgency=medium
+
+  * Broadcom's own Wi-Fi driver can be installed from Debian's development
+    branch, the only version that builds for this kernel (see Settings >
+    Network and internet).
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 22 Nov 2026 16:30:00 +0000
+
+wildos-base (0.1.17) trixie; urgency=medium
+
+  * Every processor thread runs by default, including on older Intel
+    processors where Linux used to switch half of them off. Settings >
+    System > Power and battery still turns them off. From the next restart.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sun, 22 Nov 2026 12:30:00 +0000
+
+wildos-base (0.1.16) trixie; urgency=medium
+
+  * The start-up menu has an entry for the start-up manager, which Space
+    held while the PC starts picks.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 18 Nov 2026 16:00:00 +0000
+
+wildos-base (0.1.15) trixie; urgency=medium
+
+  * The Store can offer Onyz OS apps that do not come with Onyz OS, such
+    as Ganger. Nothing is installed until you choose it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 18 Nov 2026 14:00:00 +0000
+
+wildos-base (0.1.14) trixie; urgency=medium
+
+  * NVIDIA's driver downloads straight from Debian, not through Tor.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 16 Nov 2026 18:30:00 +0000
+
+wildos-base (0.1.13) trixie; urgency=medium
+
+  * No firmware messages on the start-up screen: only emergencies reach
+    the screen during start-up. Every message is still in the journal.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 16 Nov 2026 17:30:00 +0000
+
+wildos-base (0.1.12) trixie; urgency=medium
+
+  * No more firmware warning on screen at start-up on some PCs: the
+    setting that keeps file systems from pausing moved off the kernel's
+    command line into systemd's own settings.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 16 Nov 2026 14:00:00 +0000
+
+wildos-base (0.1.11) trixie; urgency=medium
+
+  * Start-up reaches the desktop sooner. File systems no longer pause for
+    a second while systemd catches up with a dozen mounts at once, and
+    the LVM check, the virtual machine shared folder and the live mode
+    AppArmor fix only run where they have something to do.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 16 Nov 2026 12:00:00 +0000
+
+wildos-base (0.1.10) trixie; urgency=medium
+
+  * A time server can set the clock: Settings > Time and language > Date
+    and time has a "Set the time from" choice. Through Tor stays the
+    default, so no time server sees this computer's address unless one is
+    chosen. Only one of the two ever runs.
+
+ -- Onyz OS Developers <dev@wildos.io>  Mon, 16 Nov 2026 09:00:00 +0000
+
+wildos-base (0.1.9) trixie; urgency=medium
+
+  * The guest session from Settings > Privacy and security > Advanced
+    protection: a Guest account on the sign-in screen with no password,
+    a fresh empty Home in memory each time, and everything the guest
+    left on the PC wiped when they sign out. The guest can't open other
+    accounts' files, ask for an administrator's password, use Windows
+    mode, share folders or install anything for the whole PC. Turning it
+    off removes the account.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 14:56:10 +0000
+
+wildos-base (0.1.8) trixie; urgency=medium
+
+  * Onyz OS calls this release 0.1 Beta 2, and its support and problem
+    report links go to the right place on GitHub.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 14:53:57 +0000
+
+wildos-base (0.1.7) trixie; urgency=medium
+
+  * At Standard protection the kernel no longer forces Meltdown protection
+    on processors that do not have the flaw, which made opening, copying
+    and saving many files slower. Processors with the flaw still get it,
+    and Extra processor protection, Strict and Maximum still force it.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 14:17:55 +0000
+
+wildos-base (0.1.6) trixie; urgency=medium
+
+  * On a PC that also starts Windows (the installer wrote its start-up
+    menu entry), the hardware clock is kept in local time as Windows keeps
+    it, so the clock no longer starts hours off after using Windows and
+    Windows' clock is no longer put off by Onyz OS. Done once, at the next
+    start-up.
+
+ -- Onyz OS Developers <dev@wildos.io>  Sat, 14 Nov 2026 08:45:00 +0000
+
+wildos-base (0.1.5) trixie; urgency=medium
+
+  * Linux 7.2 and Mesa 26.1: newer kernel and graphics, for speed, newer
+    hardware and games. The previous kernel stays in the start-up menu.
+  * NVIDIA's driver gets the version that builds for Linux 7.2.
+  * "Onyz OS (previous version)" in the start-up menu starts the last
+    kernel that reached the desktop.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 13 Nov 2026 22:47:33 +0000
+
+wildos-base (0.1.4) trixie; urgency=medium
+
+  * Snappier under load: the kernel puts what you are using ahead of
+    background work sooner.
+  * When memory runs out, the app using the most is closed straight away
+    instead of the whole computer freezing.
+  * Encrypted SSDs stay fast: TRIM now reaches the drive, and disk
+    encryption works without an extra queue.
+  * The start-up image unpacks faster.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 13 Nov 2026 17:15:00 +0000
+
+wildos-base (0.1.3) trixie; urgency=medium
+
+  * Faster on most processors: every processor thread runs where the
+    processor is safe for it, and protections for flaws the processor
+    doesn't have are no longer forced on. Extra processor protection in
+    Settings, and Strict and Maximum, keep the full set. Takes effect
+    after a restart.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 13 Nov 2026 16:30:00 +0000
+
+wildos-base (0.1.2) trixie; urgency=medium
+
+  * A Btrfs system starts from its @ subvolume, and the safe graphics
+    entry takes start-up recovery's safe mode.
+
+ -- Onyz OS Developers <dev@wildos.io>  Thu, 12 Nov 2026 01:00:00 +0000
+
+wildos-base (0.1.1) trixie; urgency=medium
+
+  * Settings and the rest of the system call this release 0.1 Alpha 2,
+    not 0.1 (Alpha).
+
+ -- Onyz OS Developers <dev@wildos.io>  Wed, 11 Nov 2026 12:00:00 +0000
+
+wildos-base (0.1.0) trixie; urgency=medium
+
+  * Initial release.
+
+ -- Onyz OS Developers <dev@wildos.io>  Fri, 06 Nov 2026 12:00:00 +0000

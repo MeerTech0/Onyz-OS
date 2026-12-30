@@ -1,0 +1,12 @@
+[Unit]
+Description=Finish what was chosen in the installer
+# Only on a PC whose installer recorded choices, and until everything is
+# done; Try again on the card starts it again.
+ConditionPathExists=/etc/wildos/first-setup.json
+ConditionPathExists=!%S/wildos/first-setup/done
+After=graphical-session.target plasma-plasmashell.service
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/wildos/first-setup user
+Nice=5

@@ -1,0 +1,48 @@
+#!/bin/sh
+# Puts an app that has joined Onyz OS on PCs that already had Onyz OS.
+#
+# wildos-desktop recommends Onyz OS's own apps so each can be uninstalled, and
+# Onyz OS keeps apt's recommends off, so an update alone never brings a new
+# one. Each package in the list below goes in once. After that it is the
+# owner's to keep or remove.
+#
+# new-apps          install what this PC has not been given yet
+# new-apps --mark   everything is here already (a new installation)
+
+set -eu
+
+LIST=${WILDOS_NEW_APPS_LIST:-/usr/share/wildos/new-apps}
+GIVEN=${WILDOS_NEW_APPS_GIVEN:-/var/lib/wildos/new-apps-given}
+DPKG_LOGS=${WILDOS_DPKG_LOGS:-/var/log/dpkg.log /var/log/dpkg.log.1}
+
+installed() {
+    [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]
+}
+
+# Found in the Store and uninstalled before Onyz OS got round to it.
+removed_before() {
+    # shellcheck disable=SC2086 # a list of files
+    grep -qsE " remove $1:" $DPKG_LOGS
+}
+
+mark() {
+    mkdir -p "$(dirname "$GIVEN")"
+    echo "$1" >> "$GIVEN"
+}
+
+status=0
+for app in $(grep -v '^#' "$LIST"); do
+    grep -qsxF "$app" "$GIVEN" && continue
+    if [ "${1:-}" = --mark ] || installed "$app" || removed_before "$app"; then
+        mark "$app"
+        continue
+    fi
+    # install also marks it as chosen, so it is never swept up as unneeded.
+    if apt-get -y -q --no-install-recommends --no-remove \
+        -o DPkg::Lock::Timeout=1800 -o Dpkg::Options::=--force-confold install "$app"; then
+        mark "$app"
+    else
+        status=1
+    fi
+done
+exit $status

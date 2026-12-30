@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Onyz OS Discussions
+    url: https://github.com/MeerTech0/Onyz-OS/discussions
+    about: Ask questions and share feedback with Onyz Studio.
+  - name: Onyz Studio Official Site
+    url: https://onyz-studio-eight.vercel.app
+    about: Explore more projects created by Onyz Studio.

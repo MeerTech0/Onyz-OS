@@ -1,0 +1,41 @@
+Source: wildos-camera
+Section: video
+Priority: optional
+Maintainer: Onyz OS Developers <dev@wildos.io>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake,
+ extra-cmake-modules,
+ pkg-config,
+ qt6-base-dev,
+ qt6-declarative-dev,
+ qt6-multimedia-dev,
+ libkf6dbusaddons-dev,
+ libkf6windowsystem-dev,
+ qt6-tools-dev,
+ qt6-l10n-tools,
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: wildos-camera
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ wildos-ui (>= 0.1.54),
+ qml6-module-qtcore,
+ qml6-module-qtmultimedia,
+ qml6-module-qtquick,
+ qml6-module-qtquick-controls,
+ qml6-module-qtquick-templates,
+ qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
+ qml6-module-qtquick-effects,
+ qml6-module-qtquick-window,
+ qml6-module-qtqml-workerscript,
+ qt6-svg-plugins,
+Description: Onyz OS Camera
+ Camera shows the picture from a webcam and takes photos and short videos
+ with it, at once or after a few seconds. Photos are saved as JPEG in
+ Pictures and videos as MP4 in Videos. It works offline: no accounts and
+ no tracking.

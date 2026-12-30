@@ -1,0 +1,706 @@
+#!/usr/bin/python3 -I
+"""Which apps go online, for Settings > Privacy and security > Apps online.
+
+Runs as root: through pkexec (org.wildos.settings.policy) for the choices
+made in Settings. Takes only the requests below.
+
+    on | off                      watch which apps go online, or stop
+    block KIND ID [KIND ID...] | allow KIND ID [KIND ID...]
+                                  one app, which may be several programs
+                                  (see identify())
+    block-address A | allow-address A
+                                  a name (with everything under it) or an IP
+                                  address, for every app
+    clear                         empty the list of the person asking
+    refresh                       the rules and services of a new version
+                                  (the package, after an update)
+    watch                         the service: keep the lists (never through
+                                  pkexec)
+
+OpenSnitch does the watching, without its own window. It is installed the
+first time this is switched on and removed again when it is switched off.
+Everything goes online unless a rule here stops it:
+
+- OpenSnitch's queue lets connections past while nothing reads it, so a
+  daemon that has stopped blocks nothing. One that hangs would hold
+  connections up, so the service watches for that and restarts it.
+- The service is only told about connections, through OpenSnitch's logger. It
+  must never be OpenSnitch's "window": while one is connected, the daemon
+  refuses whatever it cannot put a name to, whatever its default says.
+- Programs run by the system's own accounts, and the parts updates come
+  through, have rules that let them past before any other is looked at.
+
+Where people go online is theirs: each account's list can be read by that
+account and root only, and nothing older than 30 days is kept.
+"""
+
+import fcntl
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import select
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+CONFIG = "/etc/wildos/apps-online.json"
+RULES = "/var/lib/wildos/apps-online/rules"
+KEEP = "/var/lib/wildos/apps-online"
+RUN = "/run/wildos/apps-online"
+LOCK = "/run/wildos/apps-online.lock"
+DAEMON = "/usr/bin/opensnitchd"
+PACKAGES = ["opensnitch", "opensnitch-ebpf-modules"]
+UNITS = ["wildos-apps-online.service", "wildos-apps-online-list.service"]
+# Below 1024, so no ordinary program can take the port and be handed what
+# everybody's apps are doing. The same number is in apps-online.json.
+PORT = 919
+
+DAYS = 30
+MOST_APPS = 400
+MOST_ADDRESSES = 150
+FIRST_PERSON, LAST_PERSON = 1000, 59999
+
+DEFAULT = {"on": False, "installed": False, "apps": {}, "addresses": []}
+
+FLATPAK_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}$")
+INTERPRETER_RE = re.compile(r"^(python3?(\.\d+)?|perl[0-9.]*|ruby[0-9.]*|node|nodejs|bash|dash|sh)$")
+WINE_RE = re.compile(r"/wine(64)?(-preloader)?$")
+MOUNT_RE = re.compile(r"/\.mount_[^/]+/")
+HOST_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9-]{2,63}$")
+KINDS = ("program", "flatpak", "appimage", "script", "wine")
+
+# Updates, the Store and name lookups. Mostly run by the system's accounts,
+# which are let past anyway; these also run in a person's own session.
+NEEDED = ("/usr/lib/systemd/", "/usr/libexec/wildos/", "/usr/lib/apt/", "/usr/libexec/flatpak", "/usr/libexec/packagekit")
+NEEDED_FILES = ("/usr/bin/wildos-settings", "/usr/bin/wildos-store", "/usr/bin/flatpak", "/usr/bin/apt", "/usr/bin/apt-get",
+                "/usr/sbin/NetworkManager", "/usr/bin/nmcli", "/usr/bin/resolvectl", DAEMON)
+
+
+def fail(message, code=1):
+    print(message, file=sys.stderr)
+    sys.exit(code)
+
+
+def run(args, **kw):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, **kw)
+    except OSError:
+        return None
+
+
+def systemctl(*args):
+    p = run(["systemctl", *args])
+    return p is not None and p.returncode == 0
+
+
+def read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data, mode=0o644, uid=0):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".new"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, separators=(",", ":"), sort_keys=True)
+        f.write("\n")
+        if uid:
+            os.fchown(f.fileno(), uid, -1)
+        os.fchmod(f.fileno(), mode)
+    os.replace(tmp, path)
+
+
+def load_config():
+    cfg = read_json(CONFIG, {})
+    out = {"on": cfg.get("on") is True, "installed": cfg.get("installed") is True, "apps": {}, "addresses": []}
+    apps = cfg.get("apps")
+    for key in apps if isinstance(apps, dict) else ():
+        kind, _, ident = key.partition(":")
+        if valid(kind, ident) and not needed(kind, ident):
+            out["apps"][key] = True
+    addresses = cfg.get("addresses")
+    out["addresses"] = [a for a in (addresses if isinstance(addresses, list) else []) if isinstance(a, str) and address(a) == a]
+    return out
+
+
+# What an app is.
+
+def valid(kind, ident):
+    if kind not in KINDS or not ident or len(ident) > 1024 or not ident.isprintable():
+        return False
+    if kind == "flatpak":
+        return bool(FLATPAK_RE.match(ident))
+    if kind == "wine":
+        return "/" not in ident and "\\" not in ident and ident.lower().endswith(".exe")
+    return ident.startswith("/") and os.path.normpath(ident) == ident
+
+
+def identify(path, args, env):
+    """(kind, id) for a program: the app somebody would call it. Flatpak and
+    AppImage programs go by the app, since the path inside is the same for
+    many apps or new at every start, and a script goes by its own file, since
+    blocking python3 would block every app written in Python."""
+    flatpak = env.get("FLATPAK_ID", "")
+    if FLATPAK_RE.match(flatpak):
+        return "flatpak", flatpak
+    image = env.get("APPIMAGE", "")
+    if MOUNT_RE.search(path):
+        return "appimage", image
+    if INTERPRETER_RE.match(os.path.basename(path)):
+        for arg in args[1:]:
+            if arg.startswith("-") and arg not in ("-c", "-m", "-e"):
+                continue
+            if arg.startswith("/") and os.path.normpath(arg) == arg:
+                return "script", arg
+            break
+    if WINE_RE.search(path):
+        for arg in args[:3]:
+            name = re.split(r"[\\/]", arg)[-1]
+            if name.lower().endswith(".exe"):
+                return "wine", name
+    return "program", path
+
+
+def needed(kind, ident):
+    return kind in ("program", "script") and (ident in NEEDED_FILES or ident.startswith(NEEDED))
+
+
+def address(text):
+    """A name or IP address as the rules take it, or "" when it is neither."""
+    text = text.strip().lower().rstrip(".")
+    try:
+        ip = ipaddress.ip_address(text.strip("[]"))
+        return "" if ip.is_loopback or ip.is_multicast or ip.is_unspecified else str(ip)
+    except ValueError:
+        pass
+    try:
+        text = text.encode("idna").decode("ascii") if not text.isascii() else text
+    except UnicodeError:
+        return ""
+    return text if HOST_RE.match(text) else ""
+
+
+# OpenSnitch's rules, one file each.
+
+def quote(text):
+    """For Go's regular expressions, which take a backslash before
+    punctuation only."""
+    return re.sub(r"([^A-Za-z0-9_/ -])", r"\\\1", text) if text.isascii() else "".join(
+        "\\" + c if c.isascii() and not (c.isalnum() or c in "_/ -") else c for c in text)
+
+
+def simple(operand, data):
+    return {"type": "simple", "operand": operand, "data": data, "sensitive": True, "list": []}
+
+
+def regexp(operand, data, sensitive=True):
+    return {"type": "regexp", "operand": operand, "data": data, "sensitive": sensitive, "list": []}
+
+
+def both(*operators):
+    return {"type": "list", "operand": "list", "data": "", "sensitive": False, "list": list(operators)}
+
+
+def app_operator(kind, ident):
+    if kind == "flatpak":
+        return simple("process.env.FLATPAK_ID", ident)
+    if kind == "appimage":
+        # An AppImage is mounted under the first six letters of its name and
+        # six more that change. OpenSnitch reads what a program was started
+        # with before the AppImage has said its name there.
+        return regexp("process.path", r"/\.mount_" + quote(os.path.basename(ident)[:6]) + "[A-Za-z0-9]{6}/")
+    if kind == "script":
+        return both(regexp("process.path", r"/(python|perl|ruby|node|bash|dash|sh)[^/]*$"),
+                    regexp("process.command", r"^[^ ]+( -[^ ]+)* " + quote(ident) + "( |$)"))
+    if kind == "wine":
+        return both(regexp("process.path", r"/wine(64)?(-preloader)?$"),
+                    regexp("process.command", r"(^|[\\/ ])" + quote(ident.lower()) + "( |$)", False))
+    return simple("process.path", ident)
+
+
+def address_operator(where):
+    try:
+        ipaddress.ip_address(where)
+        return simple("dest.ip", where)
+    except ValueError:
+        return regexp("dest.host", r"^(.*\.)?" + quote(where) + r"\.?$", False)
+
+
+def rule(name, action, operator, precedence=False, nolog=False):
+    # A fixed date: a file is only written again when its rule has changed.
+    return {"created": "2026-01-01T00:00:00Z", "updated": "2026-01-01T00:00:00Z", "name": name, "description": "", "enabled": True,
+            "precedence": precedence, "nolog": nolog, "action": action, "duration": "always", "operator": operator}
+
+
+def rules(cfg):
+    """Sorted by name, which is the order OpenSnitch goes through them."""
+    out = [
+        # Accounts below 1000 and from 60000 are the system's: name lookups,
+        # updates, the network's own programs. Not listed either.
+        rule("000-system", "allow", regexp("user.id", "^([0-9]{1,3}|6[0-9]{4})$"), True, True),
+        rule("001-needed", "allow", regexp("process.path", "^(" + "|".join(
+            [quote(p) + ".*" for p in NEEDED] + [quote(p) for p in NEEDED_FILES]) + ")$"), True),
+        rule("900-everything", "allow", simple("true", "")),
+    ]
+    for key in cfg["apps"]:
+        kind, _, ident = key.partition(":")
+        out.append(rule("100-app-" + hashlib.sha256(key.encode()).hexdigest()[:16], "reject", app_operator(kind, ident)))
+    for where in cfg["addresses"]:
+        out.append(rule("200-address-" + hashlib.sha256(where.encode()).hexdigest()[:16], "reject", address_operator(where)))
+    return out
+
+
+def write_rules(cfg):
+    """OpenSnitch notices a file being written or deleted, not one moved into
+    place, so each is written where it stands, in one go."""
+    os.makedirs(RULES, mode=0o700, exist_ok=True)
+    want = {r["name"] + ".json": json.dumps(r, indent=1) for r in rules(cfg)}
+    # Nothing is let past or stopped by a half-made set: the ones that let
+    # things past go in first.
+    for name in sorted(want):
+        path = os.path.join(RULES, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                if f.read() == want[name]:
+                    continue
+        except OSError:
+            pass
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(want[name])
+    for name in os.listdir(RULES):
+        if name not in want:
+            os.unlink(os.path.join(RULES, name))
+
+
+# Connections that are open already would carry on for as long as the app
+# keeps them.
+
+def environment(pid):
+    try:
+        with open("/proc/%d/environ" % pid, "rb") as f:
+            return dict(v.partition("=")[::2] for v in f.read().decode(errors="replace").split("\0") if "=" in v)
+    except (OSError, TypeError):
+        return {}
+
+
+def processes():
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if not FIRST_PERSON <= os.stat("/proc/" + pid).st_uid <= LAST_PERSON:
+                continue
+            path = os.readlink("/proc/%s/exe" % pid).removesuffix(" (deleted)")
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                args = f.read().decode(errors="replace").rstrip("\0").split("\0")
+        except OSError:
+            continue
+        yield int(pid), identify(path, args, environment(int(pid)))
+
+
+def close_connections(apps=(), where=None):
+    pids = {pid for pid, app in processes() if app in apps} if apps else set()
+    if apps and not pids:
+        return
+    p = run(["ss", "-Htunp", "state", "connected"])
+    for line in p.stdout.splitlines() if p else ():
+        parts = line.split(None, 6)
+        if len(parts) < 6:
+            continue
+        local, remote = parts[4], parts[5]
+        owners = {int(n) for n in re.findall(r"pid=(\d+)", parts[6] if len(parts) > 6 else "")}
+        ip = remote.rpartition(":")[0].strip("[]").partition("%")[0]
+        if where is not None and ip != where or apps and not owners & pids:
+            continue
+        run(["ss", "-K", "src", local, "dst", remote])
+
+
+# Switching it on and off.
+
+def installed(package):
+    p = run(["dpkg-query", "-W", "-f", "${db:Status-Status}", package])
+    return p is not None and p.stdout == "installed"
+
+
+def apt_install(packages):
+    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8")
+    wait = ["-o", "DPkg::Lock::Timeout=180"]
+    for attempt in (1, 2):
+        print("step Downloading", flush=True)
+        # Without its recommends, which are OpenSnitch's own window.
+        p = subprocess.Popen(["apt-get", "install", "-y", "-q", "--no-install-recommends", "-o", "APT::Status-Fd=1", *wait,
+                              "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", *packages],
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        errors, installing = [], False
+        for line in p.stdout:
+            line = line.strip()
+            if line.startswith(("E:", "Err:")):
+                errors.append(line)
+                continue
+            parts = line.split(":", 3)
+            if len(parts) >= 3 and parts[0] in ("dlstatus", "pmstatus"):
+                try:
+                    pct = float(parts[2])
+                except ValueError:
+                    continue
+                if parts[0] == "pmstatus" and not installing:
+                    installing = True
+                    print("step Installing", flush=True)
+                print("progress %d" % int(pct / 2 + (50 if parts[0] == "pmstatus" else 0)), flush=True)
+        if p.wait() == 0:
+            return ""
+        said = " ".join(errors)
+        if "Could not get lock" in said or "Unable to acquire" in said:
+            return "Another install or update is running. Try again when it has finished."
+        if attempt == 1:
+            subprocess.run(["apt-get", "update", "-q", *wait], env=env, capture_output=True)
+    if any(t in said for t in ("Could not resolve", "Failed to fetch", "Temporary failure")):
+        return "It could not be downloaded. Check that this computer is online and try again."
+    return errors[-1].split(":", 1)[1].strip() if errors else "OpenSnitch could not be installed."
+
+
+def remove_packages():
+    run(["apt-get", "purge", "-y", "-q", "-o", "DPkg::Lock::Timeout=180", *PACKAGES], env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
+    systemctl("unmask", "opensnitch.service")
+
+
+def clear_tables():
+    """A daemon that was killed leaves its rules behind. They let everything
+    past, so they only cost a little time; its own go, by the key it marks
+    them with, and nobody else's."""
+    p = run(["nft", "-a", "-j", "list", "ruleset"])
+    try:
+        items = json.loads(p.stdout)["nftables"] if p else []
+    except (ValueError, KeyError):
+        return
+    for item in items:
+        r = item.get("rule") if isinstance(item, dict) else None
+        if r and any(isinstance(e, dict) and isinstance(e.get("queue"), dict) and e["queue"].get("num") == 0 for e in r.get("expr", [])):
+            run(["nft", "delete", "rule", r["family"], r["table"], r["chain"], "handle", str(r["handle"])])
+
+
+def turn_on(cfg):
+    if installed("opensnitch") and not cfg["installed"]:
+        fail("OpenSnitch is already installed on this PC. Uninstall it first, as only one of the two can watch.")
+    if not (installed("opensnitch") and installed("opensnitch-ebpf-modules")):
+        # Debian starts it as soon as it is installed, with its own settings.
+        systemctl("mask", "opensnitch.service")
+        cfg["installed"] = True
+        write_json(CONFIG, cfg)
+        problem = apt_install(PACKAGES)
+        if problem or not os.path.exists(DAEMON):
+            remove_packages()
+            cfg["installed"] = False
+            write_json(CONFIG, cfg)
+            fail(problem or "It was installed but part of it is missing. Nothing was changed.")
+    cfg["on"] = True
+    write_rules(cfg)
+    write_json(CONFIG, cfg)
+    systemctl("add-wants", "multi-user.target", *UNITS)
+    if not systemctl("start", UNITS[1]) or not systemctl("start", UNITS[0]):
+        turn_off(cfg)
+        fail("It didn't start, so it's off again.")
+
+
+def turn_off(cfg):
+    systemctl("disable", *UNITS)
+    systemctl("stop", *UNITS)
+    clear_tables()
+    if cfg["installed"]:
+        remove_packages()
+    left = [os.path.join(KEEP, n) for n in (os.listdir(KEEP) if os.path.isdir(KEEP) else ()) if n.startswith("user-")]
+    left += [os.path.join(RULES, n) for n in (os.listdir(RULES) if os.path.isdir(RULES) else ())]
+    for path in left:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    # What was blocked is kept, for the next time it is switched on.
+    cfg["on"] = cfg["installed"] = False
+    write_json(CONFIG, cfg)
+
+
+# The service.
+
+class List:
+    """What one account's apps have connected to."""
+
+    def __init__(self, uid):
+        self.uid = uid
+        self.apps = read_json(self.kept(), {}).get("apps", {})
+        if not isinstance(self.apps, dict):
+            self.apps = {}
+        self.changed = self.unsaved = True
+
+    def kept(self):
+        return "%s/user-%d.json" % (KEEP, self.uid)
+
+    def shown(self):
+        return "%s/user-%d.json" % (RUN, self.uid)
+
+    def add(self, key, where, now, blocked):
+        app = self.apps.get(key)
+        if app is None:
+            app = self.apps[key] = {"last": 0, "blocked": 0, "to": {}}
+        field = "blocked" if blocked else "last"
+        app[field] = now
+        seen = app["to"].setdefault(where, {"last": 0, "blocked": 0})
+        seen[field] = now
+        if len(app["to"]) > MOST_ADDRESSES:
+            del app["to"][min(app["to"], key=lambda w: max(app["to"][w].values()))]
+        if len(self.apps) > MOST_APPS:
+            del self.apps[min(self.apps, key=lambda k: max(self.apps[k]["last"], self.apps[k]["blocked"]))]
+        self.changed = self.unsaved = True
+
+    def tidy(self, now):
+        oldest = now - DAYS * 86400
+        for key in list(self.apps):
+            app = self.apps[key]
+            app["to"] = {w: s for w, s in app["to"].items() if max(s["last"], s["blocked"]) >= oldest}
+            if max(app["last"], app["blocked"]) < oldest:
+                del self.apps[key]
+        self.changed = self.unsaved = True
+
+    def clear(self):
+        self.apps = {}
+        self.changed = self.unsaved = True
+
+    def show(self):
+        if self.changed:
+            apps = {k: dict(a, needed=needed(*k.split(":", 1))) for k, a in self.apps.items()}
+            write_json(self.shown(), {"apps": apps}, 0o400, self.uid)
+            self.changed = False
+
+    def save(self):
+        if self.unsaved:
+            write_json(self.kept(), {"apps": self.apps}, 0o600)
+            self.unsaved = False
+
+
+def worth_listing(event):
+    """(uid, key, where, blocked) of a connection a person's app made to
+    somewhere else, or None."""
+    c = event.get("Event")
+    if not isinstance(c, dict):
+        return None
+    uid, path, ip = c.get("user_id", 0), c.get("process_path") or "", c.get("dst_ip") or ""
+    if not isinstance(uid, int) or not FIRST_PERSON <= uid <= LAST_PERSON or not path.startswith("/"):
+        return None
+    try:
+        dst = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    if dst.is_loopback or dst.is_multicast or dst.is_unspecified or ip.endswith(".255") or ip == c.get("src_ip"):
+        return None
+    env = c.get("process_env") or {}
+    if MOUNT_RE.search(path) and "APPIMAGE" not in env:
+        env = environment(c.get("process_id"))
+    kind, ident = identify(path, c.get("process_args") or [], env)
+    if not valid(kind, ident):
+        return None
+    where = address(c.get("dst_host") or "") or str(dst)
+    return uid, kind + ":" + ident, where, event.get("Action") in ("reject", "deny")
+
+
+class Senders:
+    """Any program can send to a port on this PC. Only root's are listened
+    to, looked up in the kernel's list of UDP sockets."""
+
+    def __init__(self):
+        self.known = {}
+
+    def trusted(self, port, now):
+        if self.known.get(port, 0) > now:
+            return True
+        try:
+            with open("/proc/net/udp", encoding="ascii") as f:
+                for line in f.readlines()[1:]:
+                    parts = line.split()
+                    if int(parts[1].partition(":")[2], 16) == port and parts[7] == "0":
+                        self.known = {port: now + 30}
+                        return True
+        except (OSError, ValueError, IndexError):
+            pass
+        return False
+
+
+def queue_state():
+    """(connections waiting for OpenSnitch, whether it is listening)."""
+    try:
+        with open("/proc/net/netfilter/nfnetlink_queue", encoding="ascii") as f:
+            for line in f:
+                parts = line.split()
+                if parts and parts[0] == "0":
+                    return int(parts[2]), True
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0, False
+
+
+def watch():
+    os.makedirs(RUN, mode=0o755, exist_ok=True)
+    os.makedirs(KEEP, mode=0o755, exist_ok=True)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+    sock.bind(("127.0.0.1", PORT))
+    sock.setblocking(False)
+    # Signals wake select() through this, so one is acted on at once.
+    wake, waker = os.pipe()
+    os.set_blocking(waker, False)
+    asked = {"stop": False}
+    signal.signal(signal.SIGTERM, lambda *_: asked.update(stop=True))
+    signal.set_wakeup_fd(waker)
+
+    lists, senders = {}, Senders()
+    for name in os.listdir(KEEP):
+        m = re.match(r"^user-(\d+)\.json$", name)
+        if m:
+            lists[int(m[1])] = List(int(m[1]))
+    stuck, checked, saved, tidied, watching = 0, 0, time.monotonic(), 0, None
+    while not asked["stop"]:
+        dirty = any(entry.changed for entry in lists.values())
+        ready = select.select([sock, wake], [], [], 2 if dirty else 5)[0]
+        now, tick = int(time.time()), time.monotonic()
+        if wake in ready:
+            os.read(wake, 512)
+        while sock in ready:
+            try:
+                data, sender = sock.recvfrom(1 << 16)
+            except BlockingIOError:
+                break
+            if not senders.trusted(sender[1], tick):
+                continue
+            if data.startswith(b"clear "):
+                uid = int(data[6:])
+                if uid in lists:
+                    lists[uid].clear()
+                    lists[uid].save()
+                    lists[uid].show()
+                sock.sendto(b"cleared", sender)
+                continue
+            try:
+                found = worth_listing(json.loads(data))
+            except (ValueError, AttributeError, TypeError):
+                continue
+            if found:
+                uid, key, where, blocked = found
+                if uid not in lists:
+                    lists[uid] = List(uid)
+                lists[uid].add(key, where, now, blocked)
+        if tick - checked >= 5:
+            checked = tick
+            waiting, alive = queue_state()
+            # Each connection is answered within milliseconds. Some still
+            # waiting at two looks in a row means the daemon has hung.
+            stuck = stuck + 1 if waiting else 0
+            if stuck >= 2:
+                stuck = 0
+                systemctl("kill", "--signal=KILL", UNITS[0])
+            if alive != watching:
+                watching = alive
+                write_json(RUN + "/status.json", {"watching": alive})
+        if now - tidied >= 86400:
+            tidied = now
+            for entry in lists.values():
+                entry.tidy(now)
+        # Shown soon, kept on the disk rarely.
+        for entry in lists.values():
+            entry.show()
+            if tick - saved >= 600:
+                entry.save()
+        if tick - saved >= 600:
+            saved = tick
+        # A page full of connections arrives together: one write for them all.
+        time.sleep(1)
+    for entry in lists.values():
+        entry.save()
+
+
+def ask_service(what):
+    """Said from here it comes from root, which is all the service goes by."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(5)
+        sock.connect(("127.0.0.1", PORT))
+        for _ in range(10):
+            try:
+                sock.send(what)
+                return bool(sock.recv(16))
+            except ConnectionRefusedError:
+                # It takes a moment to listen after it starts.
+                time.sleep(0.5)
+            except OSError:
+                break
+    return False
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["watch"]:
+        if "PKEXEC_UID" in os.environ:
+            fail("That's only for the service.", 2)
+        watch()
+        return
+    os.makedirs("/run/wildos", exist_ok=True)
+    lock = open(LOCK, "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    cfg = load_config()
+    cmd = args[0] if args else ""
+    if cmd == "on" and len(args) == 1:
+        turn_on(cfg)
+    elif cmd == "off" and len(args) == 1:
+        turn_off(cfg)
+    elif cmd in ("block", "allow") and 3 <= len(args) <= 101 and len(args) % 2 and all(map(valid, args[1::2], args[2::2])):
+        apps = set(zip(args[1::2], args[2::2]))
+        for kind, ident in apps:
+            if cmd == "allow":
+                cfg["apps"].pop(kind + ":" + ident, None)
+            elif needed(kind, ident):
+                fail("Updates and the network need this one, so it can't be blocked.")
+            else:
+                cfg["apps"][kind + ":" + ident] = True
+        write_json(CONFIG, cfg)
+        if cfg["on"]:
+            write_rules(cfg)
+            if cmd == "block":
+                close_connections(apps)
+    elif cmd in ("block-address", "allow-address") and len(args) == 2:
+        where = address(args[1])
+        if not where:
+            fail("That isn't an address. It looks like example.com or 203.0.113.7.")
+        cfg["addresses"] = sorted(set(cfg["addresses"]) - {where} | ({where} if cmd == "block-address" else set()))
+        write_json(CONFIG, cfg)
+        if cfg["on"]:
+            write_rules(cfg)
+            if cmd == "block-address":
+                try:
+                    found = {a[4][0] for a in socket.getaddrinfo(where, None)}
+                except OSError:
+                    found = set()
+                for ip in found:
+                    close_connections(where=ip)
+    elif cmd == "refresh" and len(args) == 1:
+        if cfg["on"]:
+            write_rules(cfg)
+            systemctl("daemon-reload")
+            systemctl("restart", *UNITS)
+    elif cmd == "clear" and len(args) == 1:
+        try:
+            uid = int(os.environ.get("PKEXEC_UID", ""))
+        except ValueError:
+            fail("Nobody asked for this.", 2)
+        if not ask_service(b"clear %d" % uid):
+            fail("The list couldn't be cleared. Try again in a moment.")
+    else:
+        fail(__doc__.strip(), 2)
+
+
+if __name__ == "__main__":
+    main()

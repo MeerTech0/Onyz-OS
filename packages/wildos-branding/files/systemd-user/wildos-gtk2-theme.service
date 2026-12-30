@@ -1,0 +1,10 @@
+[Unit]
+Description=Match older GTK apps to the light or dark scheme
+ConditionUser=!@system
+After=plasma-kwin_wayland.service
+# The scheme's files are written several times in a row.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/wildos/gtk2-theme

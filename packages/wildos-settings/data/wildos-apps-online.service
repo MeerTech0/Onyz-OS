@@ -1,0 +1,24 @@
+[Unit]
+Description=Watch which apps go online
+# Started by settings-apps-online only while Settings > Privacy and security >
+# Apps online is on. Until it is up, and whenever it is not, everything goes
+# online as normal.
+ConditionPathExists=/usr/bin/opensnitchd
+StartLimitIntervalSec=5min
+StartLimitBurst=10
+
+[Service]
+Type=simple
+# Here rather than in modules-load.d, which start-up waits for.
+ExecStartPre=-/usr/sbin/modprobe -a nfnetlink_queue nft_queue tcp_diag udp_diag
+ExecStart=/usr/bin/opensnitchd -config-file /usr/share/wildos/apps-online/opensnitchd.json -rules-path /var/lib/wildos/apps-online/rules
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+# Onyz OS starts without debugfs, and OpenSnitch only knows the kernel's
+# tracing folder by its old place inside it. Put there for this service alone.
+TemporaryFileSystem=/sys/kernel:ro
+BindPaths=/sys/kernel/tracing:/sys/kernel/debug/tracing
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only

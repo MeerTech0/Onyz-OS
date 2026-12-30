@@ -1,0 +1,93 @@
+;; bn-jatiya-2018.mim -- the Bangladesh national keyboard, BDS 1738:2018
+;;
+;; This file is part of Wild OS, under the licence of the wildos-settings
+;; package.
+;;
+;; The keys are those of the standard's own chart ("National Bangla Standard
+;; Keyboard Layout, BDS 1738:2018"), printed in Computer Jagat, December 2019,
+;; page 29, checked against BornoTSF's National layout, which has the same
+;; keys. Upstream m17n's bn-jatiya changes some of them (X, the
+;; multiplication and division signs) and adds others the standard doesn't
+;; have, so this one has a name of its own.
+;;
+;; G is the standard's link key: alone it types the hasanta that joins two
+;; letters, and before a vowel sign or a number it types what the chart
+;; prints on the left of that key.
+;;
+;; Text is typed in the order Unicode keeps it: the letter, then its vowel
+;; sign.
+
+(input-method bn jatiya-2018)
+
+(description "Bangladesh national keyboard layout, BDS 1738:2018")
+
+(title "BN")
+
+(map
+ (keys
+  ("`" 0x2018)
+  ("1" 0x09E7) ("2" 0x09E8) ("3" 0x09E9) ("4" 0x09EA) ("5" 0x09EB)
+  ("6" 0x09EC) ("7" 0x09ED) ("8" 0x09EE) ("9" 0x09EF) ("0" 0x09E6)
+  ("~" 0x201C)
+  ("$" 0x09F3)                          ; ৳
+  ("&" 0x0981)                          ; ঁ
+
+  ("q" 0x0999) ("Q" 0x0982)             ; ঙ ং
+  ("w" 0x09AF) ("W" 0x09DF)             ; য য়
+  ("e" 0x09A1) ("E" 0x09A2)             ; ড ঢ
+  ("r" 0x09AA) ("R" 0x09AB)             ; প ফ
+  ("t" 0x099F) ("T" 0x09A0)             ; ট ঠ
+  ("y" 0x099A) ("Y" 0x099B)             ; চ ছ
+  ("u" 0x099C) ("U" 0x099D)             ; জ ঝ
+  ("i" 0x09B9) ("I" 0x099E)             ; হ ঞ
+  ("o" 0x0997) ("O" 0x0998)             ; গ ঘ
+  ("p" 0x09DC) ("P" 0x09DD)             ; ড় ঢ়
+  ("\\" 0x09CE) ("|" 0x0983)            ; ৎ ঃ
+
+  ("a" 0x09C3) ("A" 0x09B0 0x09CD)    ; ৃ, reph
+  ("s" 0x09C1) ("S" 0x09C2)             ; ু ূ
+  ("d" 0x09BF) ("D" 0x09C0)             ; ি ী
+  ("f" 0x09BE) ("F" 0x0985)             ; া অ
+  ("g" 0x09CD) ("G" 0x0964)             ; ্ ।
+  ("h" 0x09AC) ("H" 0x09AD)             ; ব ভ
+  ("j" 0x0995) ("J" 0x0996)             ; ক খ
+  ("k" 0x09A4) ("K" 0x09A5)             ; ত থ
+  ("l" 0x09A6) ("L" 0x09A7)             ; দ ধ
+  ("'" 0x2019) ("\"" 0x201D)
+
+  ("z" 0x09CD 0x09B0) ("Z" 0x09CD 0x09AF) ; ra-phala, ya-phala
+  ("x" 0x0993) ("X" 0x09D7)             ; ও ৗ
+  ("c" 0x09C7) ("C" 0x09C8)             ; ে ৈ
+  ("v" 0x09B0) ("V" 0x09B2)             ; র ল
+  ("b" 0x09A8) ("B" 0x09A3)             ; ন ণ
+  ("n" 0x09B8) ("N" 0x09B7)             ; স ষ
+  ("m" 0x09AE) ("M" 0x09B6)             ; ম শ
+
+  ("gf" 0x0986) ("gd" 0x0987) ("gD" 0x0988) ("gs" 0x0989) ("gS" 0x098A)
+  ("ga" 0x098B) ("gc" 0x098F) ("gC" 0x0990) ("gX" 0x0994)
+  ("gG" 0x0965)                         ; ॥
+  ("g~" ?~)
+  ("g1" 0x09F4) ("g!" 0x0980)           ; ৴ ঀ
+  ("g2" 0x09F5)                         ; ৵
+  ("g3" 0x09F6) ("g#" 0x09BD)           ; ৶ ঽ
+  ("g4" 0x09F7) ("g$" 0x09F2)           ; ৷ ৲
+  ("g5" 0x09F8) ("g%" 0x09C4)           ; ৸ ৄ
+  ("g6" 0x09FB) ("g^" 0x09E0)           ; ৻ ৠ
+  ("g7" 0x09FA) ("g&" 0x09FC)           ; ৺ ৼ
+  ("g8" 0x09E1) ("g*" 0x09E3)           ; ৡ ৣ
+  ("g9" 0x098C) ("g(" 0x09E2)           ; ঌ ৢ
+  ("g0" 0x09F9) ("g)" 0x09FD)           ; ৹ ৽
+  ("g-" 0x00D7) ("g_" 0x00F7)           ; × ÷
+  ("g," 0x09F0) ("g." 0x09F1)           ; ৰ ৱ
+
+  ;; The chart has no key for ো and ৌ: each is made of its two halves, and
+  ;; Unicode wants the one character.
+  ("cf" 0x09CB) ("cX" 0x09CC)
+  ;; Without the joiner, র and ya-phala would turn into a reph over য.
+  ("vZ" 0x09B0 0x200D 0x09CD 0x09AF)
+  ;; A hasanta that stays visible instead of joining the next letter.
+  ("gg" 0x09CD 0x200C)))
+
+(state
+ (init
+  (keys)))

@@ -1,0 +1,141 @@
+import QtQuick
+import QtQuick.Layouts
+import WildOS.UI as UI
+
+// The left column (ReportDescribe.dc): the three steps, each a 26px
+// numbered disc that turns into a green tick once done.
+Rectangle {
+    id: nav
+
+    property int current: 0
+    // The furthest step reached, so a step can be gone back to.
+    property int reached: 0
+    // Only the discs, with each step's name as a hover label.
+    property bool compact: false
+    signal stepClicked(int index)
+
+    readonly property var steps: [
+        { title: qsTr("What happened"), note: qsTr("Describe the problem") },
+        { title: qsTr("What's included"), note: qsTr("Check before it leaves") },
+        { title: qsTr("Send"), note: qsTr("Your choice how") }
+    ]
+
+    // Its foot is the window's own bottom left corner.
+    property bool maximised: false
+    bottomLeftRadius: maximised ? 0 : UI.Style.windowRadius - 1
+    color: Look.nav
+
+    Rectangle {
+        anchors.right: parent.right
+        width: 1
+        height: parent.height
+        color: Look.navEdge
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.topMargin: 14
+        anchors.bottomMargin: 14
+        anchors.leftMargin: 10
+        anchors.rightMargin: 11
+        spacing: 4
+
+        Repeater {
+            model: nav.steps
+
+            delegate: Rectangle {
+                id: step
+                required property var modelData
+                required property int index
+                readonly property bool active: nav.current === index
+                readonly property bool done: index < nav.current
+
+                Layout.fillWidth: true
+                // Room for a name or a note that runs onto a second line, as
+                // many do in other languages.
+                implicitHeight: Math.max(52, nav.compact ? 0 : words.implicitHeight + 16)
+                radius: 8
+                color: active ? UI.Style.layer(0.061, false, 0.037) : mouse.containsMouse && mouse.enabled ? UI.Style.tone(0.04) : "transparent"
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.title
+
+                Row {
+                    id: line
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 12
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 26
+                        height: 26
+                        radius: 13
+                        color: step.active ? UI.Style.accent : step.done ? Look.green : "transparent"
+                        border.width: step.active || step.done ? 0 : 1.5
+                        border.color: UI.Style.tone(0.35)
+
+                        UI.Label {
+                            anchors.centerIn: parent
+                            visible: !step.done
+                            text: step.index + 1
+                            size: 12.5
+                            font.weight: UI.Style.weightBold
+                            color: step.active ? UI.Style.textOnAccent : UI.Style.inkMuted
+                        }
+                        ReportIcon {
+                            anchors.centerIn: parent
+                            visible: step.done
+                            name: "tick"
+                            size: 15
+                            strokeWidth: 2.6
+                            color: Look.dark ? "#0b1f14" : "#ffffff"
+                        }
+                    }
+
+                    Column {
+                        id: words
+                        visible: !nav.compact
+                        // The disc, its gap and the same 12 px at the right.
+                        width: step.width - 2 * line.x - 26 - line.spacing
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        UI.Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: step.modelData.title
+                            size: 13.5
+                            font.weight: step.active ? UI.Style.weightSemiBold : UI.Style.weightRegular
+                            color: step.active || step.done ? UI.Style.ink : UI.Style.inkMuted
+                        }
+                        UI.Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: step.modelData.note
+                            size: 12
+                            color: UI.Style.inkSubtle
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: mouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: step.index <= nav.reached && !step.active
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: nav.stepClicked(step.index)
+                }
+
+                UI.Tooltip {
+                    visible: nav.compact && mouse.containsMouse
+                    text: step.modelData.title
+                }
+            }
+        }
+
+        Item {
+            Layout.fillHeight: true
+        }
+    }
+}

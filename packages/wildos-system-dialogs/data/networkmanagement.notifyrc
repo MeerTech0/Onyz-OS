@@ -1,0 +1,4 @@
+# Wi-Fi with a sign-in page is said by Wild OS (wildos-dialogs), with a
+# button that opens the page; Plasma's own pop-up would say it twice.
+[Event/CaptivePortal]
+Action=

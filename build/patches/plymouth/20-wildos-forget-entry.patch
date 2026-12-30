@@ -1,0 +1,49 @@
+Description: Clear what was typed when a theme keeps Escape or Enter
+ A theme's validate function can keep a key for itself. When it kept Escape
+ to show a list, or Enter to check a recovery key its own way, what had been
+ typed stayed, out of sight, in front of whatever was typed next. No theme
+ in Debian refuses those two keys.
+Forwarded: no
+--- a/src/main.c
++++ b/src/main.c
+@@ -1594,6 +1594,17 @@
+         }
+ }
+ 
++/* The splash kept Escape or Enter for itself: what was typed so far goes */
++static void
++forget_entry (state_t *state)
++{
++        if (ply_list_get_first_node (state->entry_triggers) == NULL)
++                return;
++
++        ply_buffer_clear (state->entry_buffer);
++        update_display (state);
++}
++
+ static void
+ on_escape_pressed (state_t *state)
+ {
+@@ -1607,7 +1618,9 @@
+                 has_vt_consoles = false;
+         }
+ 
+-        if (validate_input (state, "", "\e") && has_vt_consoles == true)
++        if (!validate_input (state, "", "\e"))
++                forget_entry (state);
++        else if (has_vt_consoles == true)
+                 toggle_between_splash_and_details (state);
+ }
+ 
+@@ -1676,8 +1689,10 @@
+         if (node) {
+                 ply_entry_trigger_t *entry_trigger = ply_list_node_get_data (node);
+                 const char *reply_text = ply_buffer_get_bytes (state->entry_buffer);
+-                if (!validate_input (state, reply_text, "\n"))
++                if (!validate_input (state, reply_text, "\n")) {
++                        forget_entry (state);
+                         return;
++                }
+                 ply_trigger_pull (entry_trigger->trigger, reply_text);
+                 ply_buffer_clear (state->entry_buffer);
+                 ply_list_remove_node (state->entry_triggers, node);

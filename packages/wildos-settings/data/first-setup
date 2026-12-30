@@ -1,0 +1,860 @@
+#!/usr/bin/python3
+"""Finishes what was chosen in the installer's Your setup step, after the
+first sign-in, while the PC is in use. The installer writes the answers to
+/etc/wildos/first-setup.json and does everything it can offline (32-bit
+support, removing unwanted Onyz OS apps); the rest needs the internet,
+which a new install only has once Wi-Fi is joined at first start.
+
+  first-setup user            the account's side, from the user unit
+                              wildos-first-setup.service at every sign-in
+                              until everything is done: waits for the
+                              internet, installs Heroic from Flathub for this
+                              account (as the Store does, so the Store lists
+                              and updates it), and the browser too if its
+                              maker's own package couldn't be, makes the
+                              browser the default and puts it where Brave
+                              was pinned (Brave stays, for any
+                              other account on the PC), starts Windows
+                              mode's set-up once the installer recorded that
+                              Microsoft's licence terms were accepted, and
+                              asks the system side for the rest.
+  first-setup system ITEM     root's side, from wildos-first-setup-system@
+                              ITEM.service, which the account may start
+                              without a password (50-wildos-first-setup
+                              .rules): it only ever does what the installer
+                              recorded. ITEM is browser (from its maker,
+                              settings-browser; the installer did it already
+                              if it was online), steam (Valve's own Steam and
+                              its 32-bit libraries), anticheat (what
+                              Settings > Gaming > Anti-cheat can do without
+                              the firmware).
+
+The card on the desktop (wildos-system-dialogs, FirstSetupCard) shows
+state.json in ~/.local/state/wildos/first-setup and asks for Try again by
+creating "retry" there and starting the user unit. "done" there ends it for
+good.
+
+--dry-run (or WILDOS_FIRST_SETUP_DRY_RUN=1) runs nothing and says what it
+would run; WILDOS_FIRST_SETUP_FAIL=steam,windows makes those items fail,
+WILDOS_FIRST_SETUP_CONFIG, _STATE and _SYSTEM point it at other files.
+"""
+
+import fcntl
+import json
+import os
+import pwd
+import re
+import select
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import threading
+import time
+
+DRY = "--dry-run" in sys.argv or os.environ.get("WILDOS_FIRST_SETUP_DRY_RUN") == "1"
+ARGS = [a for a in sys.argv[1:] if a != "--dry-run"]
+FAIL = set(filter(None, os.environ.get("WILDOS_FIRST_SETUP_FAIL", "").split(",")))
+
+CONFIG = os.environ.get("WILDOS_FIRST_SETUP_CONFIG", "/etc/wildos/first-setup.json")
+SYSTEM_DIR = os.environ.get("WILDOS_FIRST_SETUP_SYSTEM", "/var/lib/wildos/first-setup")
+STATE_DIR = os.environ.get("WILDOS_FIRST_SETUP_STATE") or os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "wildos", "first-setup")
+SYSTEM_LOG = "/var/log/wildos/first-setup.log"
+LIBEXEC = "/usr/libexec/wildos"
+
+BROWSERS = {
+    "firefox": ("Firefox", "org.mozilla.firefox", "firefox", "firefox.desktop"),
+    "vivaldi": ("Vivaldi", "com.vivaldi.Vivaldi", "vivaldi-stable", "vivaldi-stable.desktop"),
+    "opera": ("Opera", "com.opera.Opera", "opera-stable", "opera.desktop"),
+    "chrome": ("Chrome", "com.google.Chrome", "google-chrome-stable", "google-chrome.desktop"),
+}
+HEROIC = "com.heroicgameslauncher.hgl"
+FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+# What Valve's own site hands out; the package adds Valve's apt source, from
+# which its 32-bit libraries come.
+STEAM_DEB = "https://cdn.akamai.steamstatic.com/client/installer/steam.deb"
+# What Valve's steamdeps would otherwise ask for in a terminal, when its own
+# repository can't be reached for steam-libs-i386.
+STEAM_FALLBACK_LIBS = ["libc6:i386", "libgl1:i386", "libgl1-mesa-dri:i386", "libvulkan1:i386",
+                       "mesa-vulkan-drivers:i386", "libgl1-mesa-dri", "libvulkan1", "mesa-vulkan-drivers"]
+BROWSER_TYPES = ["x-scheme-handler/https", "x-scheme-handler/http", "text/html", "application/xhtml+xml",
+                 "x-scheme-handler/about", "x-scheme-handler/unknown"]
+# The card's order, which is the order things are done in. The minutes are
+# the card's estimates while an item runs (Windows mode gives its own).
+ORDER = ["browser", "steam", "heroic", "anticheat", "windows"]
+MINUTES = {"browser": 2, "steam": 4, "heroic": 2, "anticheat": 5, "windows": 35}
+ONLINE_HOSTS = [("dl.flathub.org", 443), ("deb.debian.org", 443), ("cdn.akamai.steamstatic.com", 443)]
+WINMODE = ("org.wildos.WindowsMode1", "/org/wildos/WindowsMode1", "org.wildos.WindowsMode1")
+
+
+def log(*parts):
+    line = time.strftime("%F %T ") + " ".join(str(p) for p in parts)
+    print(line, flush=True)
+    if os.geteuid() == 0 and not DRY:
+        try:
+            os.makedirs(os.path.dirname(SYSTEM_LOG), exist_ok=True)
+            with open(SYSTEM_LOG, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
+
+
+def run(cmd, item=None, timeout=3600, env=None, capture=True):
+    """(exit code, output). In a dry run nothing runs: it says what would,
+    and succeeds unless the item is one asked to fail."""
+    if DRY:
+        log("would run:", " ".join(cmd))
+        return (1 if item in FAIL else 0), ""
+    try:
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else None,
+                           stderr=subprocess.STDOUT if capture else None, timeout=timeout,
+                           env=dict(os.environ, **(env or {})), text=True)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log("failed:", " ".join(cmd), e)
+        return 1, str(e)
+    out = p.stdout or ""
+    if p.returncode != 0:
+        log("exit", p.returncode, "from", " ".join(cmd), out.strip()[-2000:])
+    return p.returncode, out
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data, mode=0o644):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".state-")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def load_config():
+    cfg = read_json(CONFIG)
+    return cfg if isinstance(cfg, dict) else None
+
+
+def wanted(cfg):
+    """The card's items for these answers, in order."""
+    items = []
+    if cfg.get("browser") in BROWSERS:
+        items.append("browser")
+    if cfg.get("steam") is True:
+        items.append("steam")
+    if cfg.get("heroic") is True:
+        items.append("heroic")
+    if cfg.get("anticheat") is True:
+        items.append("anticheat")
+    if cfg.get("windows") == "now":
+        items.append("windows")
+    return items
+
+
+def memory_gb(cfg):
+    try:
+        return max(4, min(int(cfg.get("windowsMemoryGB") or 4), 32))
+    except (TypeError, ValueError):
+        return 4
+
+
+def online():
+    if DRY:
+        return "offline" not in FAIL
+    for host, port in ONLINE_HOSTS:
+        try:
+            with socket.create_connection((host, port), timeout=5):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+# The system side.
+
+def owner():
+    """The account the PC was set up for: the one signed in at the screen,
+    or else the first person's account."""
+    rc, out = run(["loginctl", "show-seat", "seat0", "-p", "ActiveSession", "--value"]) if not DRY else (1, "")
+    session = out.strip() if rc == 0 else ""
+    if session:
+        rc, out = run(["loginctl", "show-session", session, "-p", "User", "--value"])
+        if rc == 0 and out.strip().isdigit() and int(out.strip()) >= 1000:
+            return pwd.getpwuid(int(out.strip()))
+    people = sorted((p for p in pwd.getpwall() if 1000 <= p.pw_uid < 60000 and os.path.isdir(p.pw_dir)),
+                    key=lambda p: p.pw_uid)
+    return people[0] if people else None
+
+
+def apt(args, item):
+    env = {"DEBIAN_FRONTEND": "noninteractive"}
+    base = ["apt-get", "-y", "-q", "-o", "DPkg::Lock::Timeout=900",
+            "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+    return run(base + args, item, env=env)[0] == 0
+
+
+def installed(package):
+    if DRY:
+        return False
+    rc, out = run(["dpkg-query", "-W", "-f=${Status}", package])
+    return rc == 0 and out.strip().endswith(" installed")
+
+
+def candidate(package):
+    rc, out = run(["apt-cache", "policy", package])
+    m = re.search(r"^\s*Candidate:\s*(\S+)", out, re.M) if rc == 0 else None
+    return m.group(1) if m and m.group(1) != "(none)" else ""
+
+
+def system_steam():
+    if installed("steam-launcher") and (installed("steam-libs-i386:i386") or installed("libgl1:i386")):
+        return {"state": "done"}
+    rc, out = run(["dpkg", "--print-foreign-architectures"], "steam")
+    if DRY or "i386" not in out.split():
+        if run(["dpkg", "--add-architecture", "i386"], "steam")[0] != 0:
+            return {"state": "failed", "error": "i386"}
+    if not apt(["update"], "steam"):
+        return {"state": "failed", "error": "update"}
+    work = tempfile.mkdtemp(prefix="wildos-steam.", dir="/var/tmp") if not DRY else "/var/tmp/wildos-steam"
+    try:
+        deb = os.path.join(work, "steam.deb")
+        if run(["curl", "-fsSL", "--proto", "=https", "--tlsv1.2", "--retry", "3", "--max-time", "900",
+                "-o", deb, STEAM_DEB], "steam")[0] != 0:
+            return {"state": "failed", "error": "download"}
+        if not DRY:
+            # Read as the person who runs apt, which drops to _apt to unpack.
+            os.chmod(work, 0o755)
+            os.chmod(deb, 0o644)
+        if not apt(["install", deb], "steam"):
+            return {"state": "failed", "error": "install"}
+    finally:
+        if not DRY:
+            shutil.rmtree(work, ignore_errors=True)
+    # The package has just added Valve's own apt source.
+    apt(["update"], "steam")
+    libs = ["steam-libs-amd64", "steam-libs-i386:i386"]
+    if DRY or (candidate("steam-libs-amd64") and candidate("steam-libs-i386:i386")):
+        ok = apt(["install"] + libs, "steam")
+    else:
+        ok = False
+    if not ok and not apt(["install"] + STEAM_FALLBACK_LIBS, "steam"):
+        return {"state": "failed", "error": "libraries"}
+    # Games draw through the 32-bit half of NVIDIA's driver, which has to be
+    # the very same version as the 64-bit one.
+    rc, version = run(["dpkg-query", "-W", "-f=${Version}", "nvidia-driver-libs:amd64"]) if not DRY else (1, "")
+    if rc == 0 and version.strip() and not installed("nvidia-driver-libs:i386"):
+        if not apt(["install", "nvidia-driver-libs:i386=" + version.strip()], "steam"):
+            log("steam: the 32-bit half of NVIDIA's driver didn't install; Steam still works")
+    return {"state": "done"}
+
+
+def system_anticheat():
+    person = owner()
+    if person is None and not DRY:
+        return {"state": "failed", "error": "no account"}
+    # settings-game-ready lets the account that asked use Easy Anti-Cheat's
+    # service; through pkexec that is PKEXEC_UID.
+    rc, out = run([LIBEXEC + "/settings-game-ready", "anticheat"], "anticheat", timeout=1800,
+                  env={"PKEXEC_UID": str(person.pw_uid if person else 1000)})
+    lines = out.splitlines()
+    return {"state": "done" if rc == 0 else "failed", "restart": "restart" in lines,
+            "error": next((l for l in lines if l.startswith("failed ")), "") if rc else ""}
+
+
+def system_browser(name):
+    """The maker's own package, with how far it has got where the account's
+    side can read it."""
+    path = os.path.join(SYSTEM_DIR, "browser-progress.json")
+    write_json(path, {"percent": 0})
+    try:
+        p = subprocess.Popen([LIBEXEC + "/settings-browser", "install", name], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, text=True)
+    except OSError as e:
+        return {"state": "failed", "error": str(e)}
+    error = ""
+    for line in p.stdout:
+        words = line.split()
+        if words[:1] == ["progress"] and len(words) > 1 and words[1].isdigit():
+            write_json(path, {"percent": min(99, int(words[1]))})
+        elif words[:1] == ["failed"]:
+            error = " ".join(words[1:])
+    return {"state": "done" if p.wait() == 0 else "failed", "error": error}
+
+
+def browser_launcher(home, app_id):
+    return os.path.join(home, ".local/share/flatpak/exports/share/applications", app_id + ".desktop")
+
+
+def main_system(item):
+    cfg = load_config()
+    if cfg is None:
+        return 0
+    if item == "browser" and cfg.get("browser") in BROWSERS:
+        result = {"state": "done"} if DRY else system_browser(cfg["browser"])
+    elif item == "steam" and cfg.get("steam") is True:
+        result = system_steam()
+    elif item == "anticheat" and cfg.get("anticheat") is True:
+        result = system_anticheat()
+    else:
+        log("not asked for in the installer:", item)
+        return 2
+    result["at"] = int(time.time())
+    write_json(os.path.join(SYSTEM_DIR, item + ".json"), result)
+    log(item + ":", result["state"], result.get("error", ""))
+    return 0 if result["state"] == "done" else 1
+
+
+def install_percent(text):
+    """How far flatpak says it is, 0 to 99, from what it last wrote on its
+    terminal: "Installing 2/4", a bar and "45%", or None."""
+    last = None
+    for m in re.finditer(r"(\d+)/(\d+)\D[^\r\n]*?(\d{1,3})%", text):
+        at, count, percent = (int(g) for g in m.groups())
+        if 0 < at <= count and percent <= 100:
+            last = min(99, int((at - 1 + percent / 100) * 100 / count))
+    return last
+
+
+def progress_words(percent, seconds):
+    """What the card is told: how far, and about how long is left from how it
+    is going, once there is enough to go by."""
+    words = {"percent": percent}
+    if percent >= 5 and seconds >= 10:
+        words["minutes"] = max(1, round(seconds * (100 - percent) / percent / 60))
+    return words
+
+
+def run_heard(cmd, heard, timeout):
+    """Runs flatpak on a terminal of its own, as it only says how far it is
+    to one, and passes that on. The exit code."""
+    main, side = os.openpty()
+    fcntl.ioctl(side, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 120, 0, 0))
+    try:
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=side, stderr=side, start_new_session=True,
+                             env=dict(os.environ, LC_ALL="C.UTF-8", TERM="xterm"))
+    except OSError as e:
+        log("failed:", " ".join(cmd), e)
+        os.close(main)
+        return 1
+    finally:
+        os.close(side)
+    text = ""
+    until = time.monotonic() + timeout
+    try:
+        while True:
+            if time.monotonic() > until:
+                log("too slow:", " ".join(cmd))
+                p.kill()
+                break
+            if not select.select([main], [], [], 5)[0]:
+                if p.poll() is not None:
+                    break
+                continue
+            try:
+                chunk = os.read(main, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            text = (text + chunk.decode("utf-8", "replace"))[-4000:]
+            percent = install_percent(text)
+            if percent is not None:
+                heard(percent)
+    finally:
+        os.close(main)
+    code = p.wait()
+    if code != 0:
+        log("exit", code, "from", " ".join(cmd), re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text).strip()[-2000:])
+    return code
+
+
+# The account's side.
+
+class Runner:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.path = os.path.join(STATE_DIR, "state.json")
+        old = read_json(self.path, {}) or {}
+        before = {i.get("id"): i for i in old.get("items") or [] if isinstance(i, dict)}
+        self.items = []
+        for item in wanted(cfg):
+            kept = before.get(item, {})
+            # Anything left half done by the last sign-in starts again.
+            state = kept.get("state") if kept.get("state") in ("done", "failed") else "waiting"
+            self.items.append({"id": item, "state": state, "minutes": MINUTES[item],
+                               "restart": bool(kept.get("restart")), "error": kept.get("error", "")})
+        if "browser" in wanted(cfg):
+            self.item("browser")["app"] = BROWSERS[cfg["browser"]][0]
+        self.online = True
+        self.windows_started = False
+
+    def item(self, item_id):
+        return next(i for i in self.items if i["id"] == item_id)
+
+    def save(self):
+        finished = all(i["state"] == "done" for i in self.items)
+        write_json(self.path, {"version": 1, "online": self.online, "finished": finished, "items": self.items})
+
+    def set(self, item_id, state, **extra):
+        i = self.item(item_id)
+        i["state"] = state
+        i.pop("needs", None)
+        i.update(extra)
+        if state != "failed":
+            i["error"] = extra.get("error", "")
+        self.save()
+
+    def take_retry(self):
+        path = os.path.join(STATE_DIR, "retry")
+        if os.path.exists(path):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            return True
+        return False
+
+    def wait_online(self):
+        while not online():
+            if self.online:
+                self.online = False
+                self.save()
+            time.sleep(1 if DRY else 10)
+        if not self.online:
+            self.online = True
+            self.save()
+
+    def system(self, item, meanwhile=None):
+        """Asks root's side for one item and waits for it. The unit is a
+        oneshot, so systemctl returns when it has finished; meanwhile is
+        called every second until then."""
+        if DRY:
+            env = dict(os.environ, WILDOS_FIRST_SETUP_DRY_RUN="1")
+            subprocess.run([sys.executable, os.path.abspath(__file__), "system", item], env=env)
+        else:
+            waiting = threading.Thread(target=run, args=(
+                ["systemctl", "start", "wildos-first-setup-system@%s.service" % item], item, 7200))
+            waiting.start()
+            while waiting.is_alive():
+                waiting.join(1)
+                if meanwhile:
+                    meanwhile()
+        result = read_json(os.path.join(SYSTEM_DIR, item + ".json"), {}) or {}
+        # A result from before this request (a unit that refused to start)
+        # says nothing about this one.
+        if result.get("at", 0) < self.asked - 5:
+            return {"state": "failed", "error": "system side didn't run"}
+        return result
+
+    # Items.
+
+    def browser_ready(self):
+        """The browser is in the system already when the PC was online while
+        installing: it only has to become the default, with no card."""
+        item = next((i for i in self.items if i["id"] == "browser" and i["state"] != "done"), None)
+        if item is None or not installed(BROWSERS[self.cfg["browser"]][2]):
+            return
+        self.use_browser(BROWSERS[self.cfg["browser"]][3])
+        self.items.remove(item)
+
+    def use_browser(self, desktop_id):
+        self.make_default(desktop_id)
+        self.move_pins("brave-browser.desktop", desktop_id)
+
+    def do_browser(self):
+        _, app_id, package, desktop_id = BROWSERS[self.cfg["browser"]]
+        began = time.monotonic()
+        told = [0]
+
+        def meanwhile():
+            percent = (read_json(os.path.join(SYSTEM_DIR, "browser-progress.json"), {}) or {}).get("percent", 0)
+            if percent > told[0]:
+                told[0] = percent
+                self.set("browser", "working", **progress_words(percent, time.monotonic() - began))
+
+        # Flathub's copy, from an earlier try, stays the one used.
+        flat = not DRY and run(["flatpak", "info", "--user", app_id])[0] == 0
+        if not flat:
+            result = self.system("browser", meanwhile)
+            if result.get("state") == "done" and (DRY or installed(package)):
+                self.use_browser(desktop_id)
+                return self.set("browser", "done")
+            log("browser: not from its maker (%s), trying Flathub" % result.get("error", ""))
+        if not self.flatpak(app_id, "browser"):
+            return self.set("browser", "failed", error="install")
+        launcher = browser_launcher(os.path.expanduser("~"), app_id)
+        if not DRY and not os.path.isfile(launcher):
+            return self.set("browser", "failed", error="no launcher")
+        self.use_browser(app_id + ".desktop")
+        self.set("browser", "done")
+
+    def do_steam(self):
+        result = self.system("steam")
+        self.set("steam", result.get("state", "failed"), error=str(result.get("error", "")))
+
+    def do_heroic(self):
+        self.set("heroic", "done" if self.flatpak(HEROIC, "heroic") else "failed")
+
+    def do_anticheat(self):
+        result = self.system("anticheat")
+        self.set("anticheat", result.get("state", "failed"), restart=bool(result.get("restart")),
+                 error=str(result.get("error", "")))
+
+    def flatpak(self, app_id, item):
+        """For this account, as the Store installs Flathub apps, so the
+        Store lists, updates and removes them like any other."""
+        if not DRY and run(["flatpak", "info", "--user", app_id])[0] == 0:
+            return True
+        if run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", FLATHUB_REPO], item)[0] != 0:
+            return False
+        run(["flatpak", "remote-modify", "--user", "--enable", "flathub"], item)
+        cmd = ["flatpak", "install", "--user", "-y", "flathub", app_id]
+        if DRY:
+            return run(cmd, item)[0] == 0
+        began = time.monotonic()
+        told = [0, began]
+
+        def heard(percent):
+            now = time.monotonic()
+            if percent <= told[0] or now - told[1] < 1:
+                return
+            told[:] = [percent, now]
+            self.set(item, "working", **progress_words(percent, now - began))
+
+        return run_heard(cmd, heard, timeout=4 * 3600) == 0
+
+    def make_default(self, desktop_id):
+        """As Settings > Apps > Default apps does it (defaultapps.cpp)."""
+        path = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mimeapps.list")
+        if DRY:
+            log("would make", desktop_id, "the default browser in", path)
+        else:
+            set_mime_defaults(path, BROWSER_TYPES, desktop_id)
+        run(["kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "BrowserApplication",
+             "--notify", desktop_id], "browser")
+        run(["kbuildsycoca6"], "browser", timeout=300)
+
+    def move_pins(self, old, new):
+        """The taskbar's pins are its own setting, changed in place. Start's
+        live in the activity manager, which only Start itself can change,
+        so it is handed the swap (pinSwaps) and makes it once the new app
+        is in its list."""
+        script = PIN_SCRIPT % {"old": json.dumps(old), "new": json.dumps(new)}
+        for _ in range(60):
+            if DRY:
+                log("would move the pins from", old, "to", new)
+                return
+            rc, _ = run(["busctl", "--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell",
+                         "evaluateScript", "s", script])
+            if rc == 0:
+                # The shell can miss the first change to the app list after it
+                # starts, and Start waits for the new app to be in it.
+                time.sleep(3)
+                run(["kbuildsycoca6", "--noincremental"], timeout=300)
+                return
+            time.sleep(5)
+        log("pins: the desktop shell didn't answer; Brave's pins stay")
+
+    def winmode(self, method, *args):
+        """Asks Windows mode's agent on the session bus; its answer, or None."""
+        if DRY:
+            return None
+        sig = "s" * len(args)
+        rc, out = run(["busctl", "--user", "--json=short", "--timeout=120", "call", *WINMODE, method]
+                      + ([sig] + list(args) if args else []))
+        if rc != 0:
+            return None
+        try:
+            return json.loads(out)["data"][0]
+        except (ValueError, KeyError, IndexError):
+            return None
+
+    def windows_status(self):
+        if DRY:
+            if not getattr(self, "dry_started", False):
+                return {"state": "none"}
+            if "windows" in FAIL:
+                return {"state": "failed"}
+            self.dry_percent = getattr(self, "dry_percent", 0) + 50
+            return {"state": "ready" if self.dry_percent >= 100 else "setup", "percent": self.dry_percent,
+                    "left": "About 20 minutes left"}
+        try:
+            return json.loads(self.winmode("Status") or "{}")
+        except ValueError:
+            return {}
+
+    def windows_request(self):
+        """The request Windows mode's own set-up window would send for a new
+        Windows with these answers: this PC's licence when the firmware has
+        a Pro one, else none for now (added later in Settings), Office
+        left out."""
+        source = "none"
+        try:
+            fw = json.loads(self.winmode("Firmware") or "{}")
+        except ValueError:
+            fw = {}
+        edition = edition_from(fw.get("edition") or "", fw.get("description") or "")
+        if fw.get("msdm") and edition != "home":
+            source = "firmware"
+        return json.dumps({
+            "licence": {"source": source, "edition": edition},
+            "options": {"office": False, "officePlan": "personal", "openFiles": True, "whenIdle": "automatic",
+                        "memoryGb": memory_gb(self.cfg), "hyperThreading": False, "graphics": "auto"},
+            "terms": {"windows": self.cfg.get("windowsTerms") is True, "office": False},
+            "background": True,
+        })
+
+    def do_windows(self):
+        """Starts or carries on Windows mode's set-up, which runs in its own
+        service; poll_windows follows it."""
+        status = self.windows_status()
+        state = status.get("state")
+        if state == "ready":
+            return self.set("windows", "done")
+        if state == "setup" and not status.get("problem"):
+            return self.follow_windows(status)
+        if self.cfg.get("windowsTerms") is not True:
+            # Windows' own licence screen is skipped, so set-up only starts
+            # when the installer recorded the tick for Microsoft's terms.
+            # Without it the person sets it up in Settings, Windows apps,
+            # where the terms are shown.
+            log("windows: Microsoft's licence terms weren't accepted in the installer")
+            return self.set("windows", "waiting", needs="settings")
+        if DRY:
+            log("would ask Windows mode to start setting up with", memory_gb(self.cfg), "GB and",
+                json.loads(self.windows_request())["terms"])
+            self.dry_started = True
+            return self.follow_windows({"percent": 0})
+        why = self.winmode("StartSetup", self.windows_request())
+        if why is None:
+            return self.set("windows", "failed", error="Windows mode's agent didn't answer")
+        if why:
+            log("windows:", why)
+            return self.set("windows", "failed", error=why)
+        self.follow_windows(self.windows_status())
+
+    def follow_windows(self, status):
+        left = re.search(r"(\d+)", str(status.get("left") or ""))
+        self.set("windows", "working", percent=int(status.get("percent") or 0),
+                 minutes=int(left.group(1)) if left else MINUTES["windows"])
+
+    def poll_windows(self):
+        status = self.windows_status()
+        state = status.get("state")
+        if state == "ready":
+            self.set("windows", "done", percent=100)
+        elif state == "setup" and not status.get("failed"):
+            self.follow_windows(status)
+        elif state == "failed" or status.get("failed"):
+            self.set("windows", "failed", error=str(status.get("problem") or "failed"))
+        else:
+            # Just after starting, or while the agent restarts, it may not
+            # know of the set-up yet; only a lasting silence is a failure.
+            self.unknown = getattr(self, "unknown", 0) + 1
+            if self.unknown >= 6:
+                self.set("windows", "failed", error="Windows mode lost track of its set-up")
+            return
+        self.unknown = 0
+
+    def windows_later(self):
+        """Settings > Windows apps starts its set-up from the memory chosen
+        in the installer (setup's Options, ~/.config/wildos/windows-mode.json)."""
+        if self.cfg.get("windows") != "later":
+            return
+        path = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "wildos",
+                            "windows-mode.json")
+        options = read_json(path, {}) or {}
+        if options.get("memoryGb") == memory_gb(self.cfg):
+            return
+        options["memoryGb"] = memory_gb(self.cfg)
+        if DRY:
+            log("would keep", options["memoryGb"], "GB for Windows mode in", path)
+        else:
+            write_json(path, options, 0o600)
+
+    def run(self):
+        self.windows_later()
+        self.browser_ready()
+        if not self.items:
+            self.finish()
+            return 0
+        self.save()
+        first = True
+        while True:
+            retry = self.take_retry()
+            for i in self.items:
+                if i["state"] == "done" or (i["state"] == "working" and i["id"] == "windows"):
+                    continue
+                if (i["state"] == "failed" or i.get("needs")) and not (first or retry):
+                    continue
+                self.wait_online()
+                self.asked = time.time()
+                self.set(i["id"], "working", minutes=MINUTES[i["id"]], percent=0)
+                log("working on", i["id"])
+                try:
+                    getattr(self, "do_" + i["id"])()
+                except Exception as e:  # noqa: BLE001
+                    # A bug in one item must not leave it working for ever.
+                    log(i["id"] + ": stopped by", repr(e))
+                    self.set(i["id"], "failed", error=repr(e))
+                log(i["id"] + ":", self.item(i["id"])["state"], self.item(i["id"]).get("error", ""))
+            first = False
+            if all(i["state"] == "done" for i in self.items):
+                self.finish()
+                return 0
+            windows = next((i for i in self.items if i["id"] == "windows"), None)
+            if windows and windows["state"] == "working":
+                # Windows mode takes about half an hour; Try again on
+                # anything else is answered meanwhile.
+                for _ in range(1 if DRY else 6):
+                    time.sleep(0.1 if DRY else 5)
+                    if os.path.exists(os.path.join(STATE_DIR, "retry")):
+                        break
+                self.poll_windows()
+                continue
+            if os.path.exists(os.path.join(STATE_DIR, "retry")):
+                continue
+            # Something didn't work: it stays on the card with Try again,
+            # which starts this again, as does the next sign-in.
+            return 1
+
+    def finish(self):
+        self.save()
+        write_json(os.path.join(STATE_DIR, "done"), {"at": int(time.time())})
+        log("everything chosen in the installer is done")
+
+
+def edition_from(edition_id, description=""):
+    """As Windows mode's set-up reads it (licence.cpp editionFrom)."""
+    e = edition_id.strip()
+    if e.startswith("Core"):
+        return "home"
+    if e.startswith(("Professional", "Education", "Enterprise")):
+        return "pro"
+    m = re.match(r"^\[[0-9.]+\]\s+(\S+)", description.strip())
+    if m and m.group(1) != e:
+        return edition_from(m.group(1))
+    return ""
+
+
+def set_mime_defaults(path, types, desktop_id):
+    """Writes the defaults into mimeapps.list, keeping everything else in
+    it as it was: each type's default, and the app first among those it is
+    associated with."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        lines = []
+
+    def section(name):
+        header = "[%s]" % name
+        if header not in lines:
+            if lines and lines[-1].strip():
+                lines.append("")
+            lines.append(header)
+        start = lines.index(header) + 1
+        end = start
+        while end < len(lines) and not lines[end].startswith("["):
+            end += 1
+        return start, end
+
+    for name, merge in (("Default Applications", False), ("Added Associations", True)):
+        for mime in types:
+            start, end = section(name)
+            found = next((n for n in range(start, end) if lines[n].split("=", 1)[0].strip() == mime), None)
+            apps = [desktop_id]
+            if merge and found is not None:
+                apps += [a for a in lines[found].split("=", 1)[1].split(";") if a and a != desktop_id]
+            entry = "%s=%s;" % (mime, ";".join(apps))
+            if found is None:
+                while end > start and not lines[end - 1].strip():
+                    end -= 1
+                lines.insert(end, entry)
+            else:
+                lines[found] = entry
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(path + ".new", path)
+
+
+# Runs in the desktop shell. A panel is unlocked only while its taskbar's
+# pins change, as the taskbar migrations do (taskbar-installs.js).
+PIN_SCRIPT = """
+var oldId = %(old)s, newId = %(new)s;
+panels().forEach(function (p) {
+    p.widgets("org.wildos.tasks").forEach(function (w) {
+        w.currentConfigGroup = ["General"];
+        var pins = w.readConfig("launchers", []);
+        if (typeof pins === "string") {
+            pins = pins.length ? pins.split(",") : [];
+        }
+        var changed = false;
+        var kept = [];
+        for (var i = 0; i < pins.length; i++) {
+            var pin = pins[i];
+            if (pin.slice(-oldId.length) === oldId) {
+                if (kept.indexOf("applications:" + newId) < 0) {
+                    kept.push("applications:" + newId);
+                }
+                changed = true;
+            } else if (pin !== "applications:" + newId || kept.indexOf(pin) < 0) {
+                kept.push(pin);
+            }
+        }
+        if (changed) {
+            var locked = p.locked;
+            p.locked = false;
+            w.writeConfig("launchers", kept);
+            p.locked = locked;
+        }
+    });
+    p.widgets("org.wildos.start").forEach(function (w) {
+        w.currentConfigGroup = ["General"];
+        var swaps = w.readConfig("pinSwaps", []);
+        if (typeof swaps === "string") {
+            swaps = swaps.length ? swaps.split(",") : [];
+        }
+        var swap = oldId + "=" + newId;
+        if (swaps.indexOf(swap) < 0) {
+            swaps.push(swap);
+            var locked = p.locked;
+            p.locked = false;
+            w.writeConfig("pinSwaps", swaps);
+            p.locked = locked;
+        }
+    });
+});
+"""
+
+
+def main():
+    if not ARGS or ARGS[0] not in ("user", "system"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if ARGS[0] == "system":
+        if len(ARGS) < 2:
+            return 2
+        if os.geteuid() != 0 and not DRY:
+            print("first-setup system runs as root, from wildos-first-setup-system@.service", file=sys.stderr)
+            return 2
+        return main_system(ARGS[1])
+    cfg = load_config()
+    if cfg is None or os.path.exists(os.path.join(STATE_DIR, "done")):
+        return 0
+    return Runner(cfg).run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,9 @@
+// The live desktop's keyboard is the system's (wildos-live-locale1.conf), so
+// Settings changes it there. The live account has no password to ask for and
+// may already do anything with sudo.
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.freedesktop.locale1.set-keyboard" && subject.user === "live" && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

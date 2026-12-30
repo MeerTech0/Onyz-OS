@@ -1,0 +1,10 @@
+[Unit]
+Description=Add apps that are new in Onyz OS, once an update has finished
+# The live USB stick has them all.
+ConditionPathExists=!/run/live/medium
+
+[Timer]
+# After the update that brought this, and never in the way of starting up.
+OnActiveSec=2min
+# Tried again later when the PC was offline.
+OnUnitInactiveSec=6h

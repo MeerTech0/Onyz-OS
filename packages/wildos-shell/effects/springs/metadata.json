@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "Opens windows out of their taskbar button and minimises them back into it, and moves quick settings and notifications under the hand",
+        "EnabledByDefault": true,
+        "License": "GPL",
+        "Name": "Window and flyout springs"
+    },
+    "X-KWin-Internal": true
+}

@@ -1,0 +1,64 @@
+Description: Say how much of a file has come off a phone
+ Reading a file from an iPhone, or from an MTP phone or camera to anywhere
+ but this PC's own disks, gave its size but never how much of it had been
+ read, so the copy window stayed at 0% with no speed. Read iPhone files a
+ megabyte at a time as well, so a large video moves the count as it comes.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: no
+
+--- a/afc/afcfilereader.cpp
++++ b/afc/afcfilereader.cpp
+@@ -10,8 +10,6 @@
+ #include "afcfilereader.h"
+ #include "afcutils.h"
+ 
+-#include <limits>
+-
+ using namespace KIO;
+ 
+ AfcFileReader::AfcFileReader(const AfcClient::Ptr &client, uint64_t handle)
+@@ -40,7 +38,9 @@
+         return WorkerResult::pass();
+     }
+ 
+-    int bytesToRead = std::numeric_limits<int>::max();
++    // Room for the whole request is set aside before the phone answers, so
++    // asking for all of a long video took as much memory as the video.
++    int bytesToRead = 1024 * 1024;
+     if (m_remainingSize < static_cast<filesize_t>(bytesToRead)) {
+         bytesToRead = m_remainingSize;
+     }
+--- a/afc/kio_afc.cpp
++++ b/afc/kio_afc.cpp
+@@ -485,12 +485,16 @@
+     AfcFileReader reader = file.reader();
+     reader.setSize(size);
+ 
++    KIO::filesize_t sent = 0;
++
+     while (reader.hasMore()) {
+         const auto result = reader.read();
+         if (!result.success()) {
+             return result;
+         }
+         data(reader.data());
++        sent += reader.data().size();
++        processedSize(sent);
+     }
+ 
+     return Result::pass();
+--- a/mtp/kio_mtp.cpp
++++ b/mtp/kio_mtp.cpp
+@@ -409,8 +409,11 @@
+                 }
+ 
+                 QEventLoop loop;
+-                connect(storage, &KMTPStorageInterface::dataReady, &loop, [this](const QByteArray &data) {
++                KIO::filesize_t sent = 0;
++                connect(storage, &KMTPStorageInterface::dataReady, &loop, [this, &sent](const QByteArray &data) {
+                     MTPWorker::data(data);
++                    sent += data.size();
++                    processedSize(sent);
+                 });
+                 connect(storage, &KMTPStorageInterface::copyFinished, &loop, &QEventLoop::exit);
+                 result = loop.exec();

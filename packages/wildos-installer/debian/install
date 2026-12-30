@@ -1,0 +1,4 @@
+files/calamares/* etc/calamares/
+files/install-wildos usr/bin/
+files/libexec/* usr/libexec/wildos-installer/
+files/modules/* usr/share/wildos-installer/modules/

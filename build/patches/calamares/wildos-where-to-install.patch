@@ -1,0 +1,3120 @@
+Description: Where to install, with ready-made sizes, and the disk editor to match
+ "Keep Windows and add Wild OS" offers the smallest, a recommended and an even
+ split above the bar, and says under it what each system gets and that nothing
+ is erased. Replacing a system shows the whole disk and names what is lost.
+ The recommended size follows what was picked under Your setup.
+ .
+ The disk editor lists each part of the disk with a menu for what it is for,
+ and its options open under the picked one. Parts too small for anything are
+ left alone, and the system cannot go in less than Calamares accepts.
+ .
+ What can be picked, and what is done to the disk, is decided as before.
+Author: Wild OS Developers <dev@wildos.io>
+Forwarded: no
+
+--- a/src/modules/partition/core/PartUtils.cpp
++++ b/src/modules/partition/core/PartUtils.cpp
+@@ -29,6 +29,7 @@
+ #include <kpmcore/core/device.h>
+ #include <kpmcore/core/partition.h>
+ 
++#include <QHash>
+ #include <QProcess>
+ #include <QTemporaryDir>
+ 
+@@ -199,6 +200,55 @@
+     }
+ }
+ 
++HoldsWindows
++holdsWindows( const Partition* partition )
++{
++    const auto type = partition->fileSystem().type();
++    if ( type == FileSystem::BitLocker )
++    {
++        return HoldsWindows::Unknown;
++    }
++    if ( type != FileSystem::Ntfs )
++    {
++        return HoldsWindows::No;
++    }
++    // Only answers are kept: a partition that was busy is asked again.
++    static QHash< QString, HoldsWindows > known;
++    const QString path = partition->partitionPath();
++    if ( known.contains( path ) )
++    {
++        return known.value( path );
++    }
++    const auto list = [ & ]( const QString& folder, QStringList& names )
++    {
++        QProcess ls;
++        ls.start( QStringLiteral( "ntfsls" ), { "-f", "-q", "-p", folder, path } );
++        if ( !ls.waitForFinished( 10000 ) || ls.exitStatus() != QProcess::NormalExit || ls.exitCode() != 0 )
++        {
++            return false;
++        }
++        names = QString::fromUtf8( ls.readAllStandardOutput() ).split( '\n', Qt::SkipEmptyParts );
++        return true;
++    };
++    QStringList top;
++    if ( !list( QStringLiteral( "/" ), top ) )
++    {
++        return HoldsWindows::Unknown;
++    }
++    HoldsWindows found = HoldsWindows::No;
++    for ( const QString& name : std::as_const( top ) )
++    {
++        QStringList inside;
++        if ( name.compare( QLatin1String( "Windows" ), Qt::CaseInsensitive ) == 0 && list( name, inside )
++             && inside.contains( QStringLiteral( "System32" ), Qt::CaseInsensitive ) )
++        {
++            found = HoldsWindows::Yes;
++        }
++    }
++    known.insert( path, found );
++    return found;
++}
++
+ bool
+ canBeResized( DeviceModel* dm, const QString& partitionPath, const Logger::Once& o )
+ {
+--- a/src/modules/partition/core/PartUtils.h
++++ b/src/modules/partition/core/PartUtils.h
+@@ -69,6 +69,21 @@
+  */
+ bool canBeResized( DeviceModel* dm, const QString& partitionPath, const Logger::Once& o );
+ 
++/// Whether a partition holds a Windows folder. Unknown when it can't be read,
++/// as with BitLocker.
++enum class HoldsWindows
++{
++    No,
++    Yes,
++    Unknown
++};
++
++/** @brief Looks for Windows itself on @p partition, without mounting it
++ *
++ * os-prober names Windows on the partition it starts from, which is not C:.
++ */
++HoldsWindows holdsWindows( const Partition* partition );
++
+ /**
+  * @brief runOsprober executes os-prober, parses the output and writes relevant
+  * data to GlobalStorage.
+--- a/src/modules/partition/gui/ChoicePage.cpp
++++ b/src/modules/partition/gui/ChoicePage.cpp
+@@ -30,6 +30,7 @@
+ #include "gui/PartitionLabelsView.h"
+ #include "gui/PartitionSplitterWidget.h"
+ #include "gui/ScanningDialog.h"
++#include "gui/WildWidgets.h"
+ 
+ #include "Branding.h"
+ #include "GlobalStorage.h"
+@@ -54,6 +55,9 @@
+ #include <QFutureWatcher>
+ #include <QLabel>
+ #include <QListView>
++#include <QRadioButton>
++#include <QPushButton>
++#include <QScrollArea>
+ #include <QTimer>
+ 
+ #include <functional>
+@@ -79,6 +83,14 @@
+ using InstallChoice = Config::InstallChoice;
+ using SwapChoice = Config::SwapChoice;
+ 
++/// The smallest a kept system is made: what it uses and a tenth more, but never
++/// more than 10 GB more, so that a big, full drive still leaves room.
++static qint64
++leastKept( const Partition* part )
++{
++    return part->used() + qMin( part->used() / 10, qint64( 10e9 ) );
++}
++
+ /**
+  * @brief ChoicePage::ChoicePage is the default constructor. Called on startup as part of
+  *      the module loading code path.
+@@ -136,8 +148,8 @@
+     // The page follows the Wild OS design: a title, a line about what is on
+     // the disk, the choices as cards and the encryption card. The before and
+     // after previews stay alive out of sight, because the "before" bars carry
+-    // the selection that Alongside shrinks; the splitter moves into the
+-    // Alongside card (see setupChoices()).
++    // the selection that Alongside shrinks; what a choice means for the disk
++    // shows under the cards (see setupChoices()).
+     QWidget* outOfSight = new QWidget( this );
+     outOfSight->hide();
+     for ( QWidget* w : std::initializer_list< QWidget* > { m_previewBeforeLabel,
+@@ -180,7 +192,8 @@
+     }
+     m_rightLayout->setSpacing( 22 );
+     m_mainLayout->setSpacing( 6 );
+-    m_mainLayout->setContentsMargins( 0, 0, 0, 0 );
++    // The 4 pixels the QML pages keep for their focus rings.
++    m_mainLayout->setContentsMargins( 4, 0, 4, 0 );
+     // Only the title stays in the top row, without the old menu's spacing.
+     while ( QLayoutItem* item = m_drivesLayout->takeAt( 0 ) )
+     {
+@@ -188,6 +201,10 @@
+     }
+     m_drivesLayout->addWidget( m_drivesLabel );
+ 
++    for ( auto* scroll : findChildren< QScrollArea* >() )
++    {
++        scroll->setFocusPolicy( Qt::NoFocus );  // A Tab stop with no name and nothing to do
++    }
+     Calamares::unmarginLayout( m_itemsLayout );
+     m_itemsLayout->setSpacing( 10 );
+ 
+@@ -231,6 +248,12 @@
+     }
+ }
+ 
++static QString
++sizeText( qint64 bytes )
++{
++    return ChoicePage::tr( "%1 GB" ).arg( qRound64( bytes / 1e9 ) );
++}
++
+ /** @brief Sets the @p model for the given @p box and adjusts UI sizes to match.
+  *
+  * The model provides data for drawing the items in the model; the
+@@ -274,7 +297,7 @@
+     setModelToComboBox( m_drivesCombo, core->deviceModel() );
+     m_diskRow->setVisible( core->deviceModel()->rowCount() > 1 );
+ 
+-    connect( m_drivesCombo, qOverload< int >( &QComboBox::currentIndexChanged ), this, &ChoicePage::applyDeviceChoice );
++    connect( m_drivesCombo, qOverload< int >( &QComboBox::currentIndexChanged ), this, [ this ] { applyDeviceChoice(); } );
+     // Queued when the switch alone can make a layout, so a change never
+     // re-enters a preview update that holds m_previewsMutex.
+     connect( m_encryptWidget,
+@@ -397,7 +420,6 @@
+     m_itemsLayout->insertWidget( 0, m_alongsideButton );
+     m_itemsLayout->insertWidget( 1, m_replaceButton );
+     m_itemsLayout->insertWidget( 2, m_eraseButton );
+-    m_alongsideButton->addOptionsWidget( m_previewAfterFrame );
+ 
+     m_somethingElseButton = new PrettyRadioButton;
+     m_somethingElseButton->setIconSize( iconSize );
+@@ -405,11 +427,13 @@
+         Calamares::defaultPixmap( Calamares::PartitionManual, Calamares::Original, iconSize ) );
+     m_itemsLayout->insertWidget( 3, m_somethingElseButton );
+     m_somethingElseButton->addToGroup( m_grp, InstallChoice::Manual );
++    m_itemsLayout->insertSpacing( 4, 8 );
++    m_itemsLayout->insertWidget( 5, m_previewAfterFrame );
+     for ( auto* card : { m_alongsideButton, m_replaceButton, m_eraseButton, m_somethingElseButton } )
+     {
+         card->setIconSize( QSize( 0, 0 ) );
+         card->setIcon( QIcon() );
+-        card->layout()->setContentsMargins( 20, 18, 20, 18 );
++        card->layout()->setContentsMargins( 18, 13, 18, 13 );
+         if ( auto* grid = qobject_cast< QGridLayout* >( card->layout() ) )
+         {
+             grid->setHorizontalSpacing( 14 );
+@@ -505,7 +529,7 @@
+  *      text by calling ChoicePage::setupActions().
+  */
+ void
+-ChoicePage::applyDeviceChoice()
++ChoicePage::applyDeviceChoice( bool revert )
+ {
+     if ( !selectedDevice() )
+     {
+@@ -513,7 +537,7 @@
+         return;
+     }
+ 
+-    if ( m_core->isDirty() )
++    if ( revert || m_core->isDirty() )
+     {
+         ScanningDialog::run(
+             QtConcurrent::run(
+@@ -554,18 +578,44 @@
+     if ( m_lastSelectedDeviceIndex != m_drivesCombo->currentIndex() )
+     {
+         m_lastSelectedDeviceIndex = m_drivesCombo->currentIndex();
+-        // Keeping the other system is the safe first choice. When a Windows
+-        // setting blocks it, nothing is picked: erasing must be a choice.
+-        m_config->setInstallChoice( m_alongsideButton->isHidden() ? m_config->initialInstallChoice()
++        // Keeping the other system is the safe first choice. When that is not
++        // possible, nothing is picked: erasing must be a choice, unless
++        // the disk is empty.
++        bool empty = true;
++        Device* before = m_core->immutableDeviceCopy( currd );
++        for ( auto it = PartitionIterator::begin( before ); before && it != PartitionIterator::end( before ); ++it )
++        {
++            empty = empty && isPartitionFreeSpace( *it );
++        }
++        m_config->setInstallChoice( m_alongsideButton->isHidden()
++                                        ? ( empty ? m_config->initialInstallChoice() : InstallChoice::NoChoice )
+                                         : m_alongsideButton->isEnabled() ? InstallChoice::Alongside
+                                                                          : InstallChoice::NoChoice );
+         checkInstallChoiceRadioButton( m_config->installChoice() );
+     }
++    if ( m_config->installChoice() != InstallChoice::NoChoice && !isOffered( m_config->installChoice() ) )
++    {
++        m_config->setInstallChoice( InstallChoice::NoChoice );
++        checkInstallChoiceRadioButton( InstallChoice::NoChoice );
++    }
+ 
+     Q_EMIT actionChosen();
+     Q_EMIT deviceChosen();
+ }
+ 
++/// Whether the card for this choice is on the page and can be picked. What is
++/// done to the disk must always be something the person can see picked.
++bool
++ChoicePage::isOffered( InstallChoice choice ) const
++{
++    const auto* card = choice == InstallChoice::Erase ? m_eraseButton
++        : choice == InstallChoice::Alongside          ? m_alongsideButton
++        : choice == InstallChoice::Replace            ? m_replaceButton
++        : choice == InstallChoice::Manual             ? m_somethingElseButton
++                                                      : nullptr;
++    return card && !card->isHidden() && card->isEnabled();
++}
++
+ void
+ ChoicePage::onActionChanged()
+ {
+@@ -751,10 +801,16 @@
+ 
+     qint64 requiredStorageB = Calamares::GiBtoBytes( requiredStorageGB + 0.1 + 2.0 );
+ 
+-    m_afterPartitionSplitterWidget->setSplitPartition( part->partitionPath(),
+-                                                       qRound64( part->used() * 1.1 ),
+-                                                       part->capacity() - requiredStorageB,
+-                                                       part->capacity() / 2 );
++    // A kept system can go down to a little more than it uses, but the sizes offered leave it 20 GB to go on living in.
++    const qint64 total = part->capacity();
++    const qint64 minKept = leastKept( part );
++    const qint64 maxKept = total - requiredStorageB;
++    const qint64 smallest = qMax( total - maxKept, qint64( wantedGB() * 1e9 ) );
++    const qint64 biggest = qMin( total - minKept, qint64( total - part->used() - 20e9 ) );
++    const qint64 recommended = qMax( smallest, qMin( smallest + qint64( 120e9 ), biggest ) );
++    const qint64 half = total / 2;
++    m_afterPartitionSplitterWidget->setSplitPartition(
++        part->partitionPath(), minKept, maxKept, qBound( minKept, total - recommended, qMax( minKept, maxKept ) ) );
+ 
+     QString keptName;
+     for ( const OsproberEntry& entry : m_core->osproberEntries() )
+@@ -768,39 +824,73 @@
+     }
+     if ( keptName.isEmpty() )
+     {
+-        keptName = part->label().isEmpty() ? part->fileSystem().name() : part->label();
++        // With UEFI, os-prober names Windows on the start-up partition, and
++        // C: itself is called "Basic data partition" by Windows' own setup.
++        // The name its owner gave it matters only beside another such drive.
++        int drives = 0;
++        Device* before = selectedDevice() ? m_core->immutableDeviceCopy( selectedDevice() ) : nullptr;
++        for ( auto it = PartitionIterator::begin( before ); before && it != PartitionIterator::end( before ); ++it )
++        {
++            drives += ( *it )->fileSystem().type() == FileSystem::Ntfs && ( *it )->capacity() >= qint64( 20e9 );
++        }
++        const QString own = part->fileSystem().label();
++        const QString system = otherSystemName();
++        const bool ntfs = part->fileSystem().type() == FileSystem::Ntfs;
++        keptName = ntfs && system == QLatin1String( "Windows" ) && ( drives < 2 || own.isEmpty() ) ? system
++            : !own.isEmpty()                                                                       ? own
++            : !part->label().isEmpty()                                                             ? part->label()
++                                                                                                   : part->fileSystem().name();
+     }
+-    const auto gb = []( qint64 bytes ) { return tr( "%1 GB" ).arg( qRound64( bytes / 1e9 ) ); };
+     m_afterPartitionSplitterWidget->setFocusLabels( keptName,
+                                                     Calamares::Branding::instance()->shortProductName() );
+     // Labels that wrap would otherwise be given its room.
+     m_afterPartitionSplitterWidget->setFixedHeight( m_afterPartitionSplitterWidget->sizeHint().height() );
+-    if ( auto* used = m_previewAfterFrame->findChild< QLabel* >( "alongsideUsed" ) )
+-    {
+-        used->setText( tr( "%1 is using %2 of its space" ).arg( keptName, gb( part->used() ) ) );
+-    }
+-    if ( auto* disk = m_previewAfterFrame->findChild< QLabel* >( "alongsideDisk" ) )
++
++    // A size is offered only while it fits and says something the others don't.
++    if ( auto* box = m_previewAfterFrame->findChild< QWidget* >( "alongsideSizes" ) )
+     {
+-        Device* device = selectedDevice();
+-        disk->setText( device ? tr( "%1, %2" ).arg( friendlyDiskName( device ), gb( device->capacity() ) ) : QString() );
+-    }
+-    // Side by side, or one under the other in a language that needs the room.
+-    static constexpr int cardInside = 600;
+-    auto* caption = m_previewAfterFrame->findChild< QBoxLayout* >( "alongsideCaption" );
+-    auto* used = m_previewAfterFrame->findChild< QLabel* >( "alongsideUsed" );
+-    auto* disk = m_previewAfterFrame->findChild< QLabel* >( "alongsideDisk" );
+-    if ( caption && used && disk )
+-    {
+-        const int needed = used->sizeHint().width() + disk->sizeHint().width() + 24;
+-        caption->setDirection( needed > cardInside ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight );
+-        // The card goes on using the height it worked out for this width before
+-        // there was any text, so give it a new layout item to ask.
+-        if ( auto* card = m_previewAfterFrame->parentWidget() ? m_previewAfterFrame->parentWidget()->layout() : nullptr )
++        const auto offer = [ & ]( const char* name, const QString& text, qint64 size, bool show )
+         {
+-            card->removeWidget( m_previewAfterFrame );
+-            card->addWidget( m_previewAfterFrame );
+-        }
+-    }
++            auto* button = box->findChild< QPushButton* >( name );
++            if ( !button )
++            {
++                return;
++            }
++            button->setText( text );
++            button->setProperty( "wildosBytes", size );
++            button->setVisible( show && size <= total - minKept && size >= total - maxKept );
++            button->disconnect( this );
++            connect( button,
++                     &QPushButton::clicked,
++                     this,
++                     [ this, total, size ] { m_afterPartitionSplitterWidget->setFocusedSplit( total - size ); } );
++        };
++        const qint64 near = qint64( 1e9 );
++        offer( "smallest", tr( "Smallest, %1" ).arg( sizeText( smallest ) ), smallest, recommended - smallest >= near );
++        offer( "recommended", tr( "Recommended, %1" ).arg( sizeText( recommended ) ), recommended, true );
++        offer( "half",
++               tr( "Half each" ),
++               half,
++               half > smallest && half <= biggest && qAbs( half - recommended ) >= near );
++        // One under the other in a language that needs the room.
++        auto* row = static_cast< QBoxLayout* >( box->layout() );
++        int needed = 0;
++        for ( auto* button : box->findChildren< QPushButton* >() )
++        {
++            button->ensurePolished();
++            needed += button->isHidden() ? 0 : button->sizeHint().width();
++        }
++        static constexpr int inside = 690;
++        row->setDirection( needed > inside ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight );
++    }
++    m_keptName = keptName;
++    m_keptUsed = part->used();
++    connect( m_afterPartitionSplitterWidget,
++             &PartitionSplitterWidget::partitionResized,
++             this,
++             &ChoicePage::updateAlongsideNote,
++             Qt::UniqueConnection );
++    updateAlongsideNote();
+ 
+     if ( m_isEfi )
+     {
+@@ -812,6 +902,175 @@
+     updateNextEnabled();
+ }
+ 
++/** @brief Whether Wild OS can take room from @p candidate
++ *
++ * With a system on the disk it comes only from that system, as the page says
++ * it does, and never from a data drive beside it.
++ */
++bool
++ChoicePage::canShrink( Partition* candidate )
++{
++    Logger::Once o;
++    if ( !PartUtils::canBeResized( candidate, o ) )
++    {
++        return false;
++    }
++    const double required
++        = Calamares::JobQueue::instance()->globalStorage()->value( "requiredStorageGiB" ).toDouble();
++    if ( leastKept( candidate ) > candidate->capacity() - Calamares::GiBtoBytes( required + 0.1 + 2.0 ) )
++    {
++        return false;
++    }
++    return systemPartitions().contains( candidate->partitionPath() );
++}
++
++/** @brief The partitions of this disk with a system on them, as the disk was
++ *
++ * os-prober names Windows on the partition it starts from, which can be on
++ * another disk, so the Windows folder counts as well. A drive that can't be
++ * read, as with BitLocker, is taken for Windows when nothing else here is.
++ */
++QStringList
++ChoicePage::systemPartitions() const
++{
++    QStringList systems;
++    QString unread;
++    Device* device = const_cast< ChoicePage* >( this )->selectedDevice();
++    Device* before = device ? m_core->immutableDeviceCopy( device ) : nullptr;
++    for ( auto it = PartitionIterator::begin( before ); before && it != PartitionIterator::end( before ); ++it )
++    {
++        Partition* p = *it;
++        // The small ones are what Windows starts from, not Windows itself.
++        if ( isPartitionFreeSpace( p ) || p->capacity() < qint64( 8e9 ) )
++        {
++            continue;
++        }
++        const auto holds = PartUtils::holdsWindows( p );
++        bool system = holds == PartUtils::HoldsWindows::Yes;
++        for ( const OsproberEntry& entry : m_core->osproberEntries() )
++        {
++            system = system || entry.path == p->partitionPath();
++        }
++        if ( system )
++        {
++            systems << p->partitionPath();
++        }
++        else if ( holds == PartUtils::HoldsWindows::Unknown && unread.isEmpty() && p->capacity() >= qint64( 20e9 ) )
++        {
++            unread = p->partitionPath();
++        }
++    }
++    if ( systems.isEmpty() && !unread.isEmpty() )
++    {
++        systems << unread;
++    }
++    return systems;
++}
++
++/// What Wild OS needs on this disk with what was picked in Your setup, in GB.
++double
++ChoicePage::wantedGB() const
++{
++    const QVariantMap setup = Calamares::JobQueue::instance()->globalStorage()->value( "wildosSetup" ).toMap();
++    return qMax( 40.0, setup.value( "needGB", 40 ).toDouble() );
++}
++
++/// Which size is picked, and in words what each system gets.
++void
++ChoicePage::updateAlongsideNote()
++{
++    auto* note = m_previewAfterFrame->findChild< QWidget* >( "alongsideNote" );
++    if ( !note || !m_afterPartitionSplitterWidget )
++    {
++        return;
++    }
++    const qint64 kept = m_afterPartitionSplitterWidget->splitPartitionSize();
++    const qint64 mine = m_afterPartitionSplitterWidget->newPartitionSize();
++    if ( auto* box = m_previewAfterFrame->findChild< QWidget* >( "alongsideSizes" ) )
++    {
++        for ( auto* button : box->findChildren< QPushButton* >() )
++        {
++            button->setChecked( qAbs( button->property( "wildosBytes" ).toLongLong() - mine ) < qint64( 5e8 ) );
++        }
++    }
++    const QString product = Calamares::Branding::instance()->shortProductName();
++    const bool programs = Calamares::JobQueue::instance()
++                              ->globalStorage()
++                              ->value( "wildosSetup" )
++                              .toMap()
++                              .value( "windows" )
++                              .toBool();
++    const qint64 own = qint64( wantedGB() * 1e9 );
++    if ( mine + qint64( 5e8 ) < own )
++    {
++        static_cast< WildNote* >( note )->setNote(
++            WildNote::Careful,
++            programs ? tr( "%1 and Windows programs need %2. Give %1 more room, or turn Windows programs off in Your setup." )
++                           .arg( product, sizeText( own ) )
++                     : tr( "%1 needs %2. Give it more room." ).arg( product, sizeText( own ) ) );
++        return;
++    }
++    const QString keeps
++        = tr( "%1 keeps %2 and uses %3 today." ).arg( m_keptName, sizeText( kept ), sizeText( m_keptUsed ) );
++    const QString gets
++        = ( programs ? tr( "%1 gets %2 for itself and Windows programs, and %3 for your files." )
++                     : tr( "%1 gets %2 for itself, and %3 for your files." ) )
++              .arg( product, sizeText( own ), sizeText( qMax< qint64 >( 0, mine - own ) ) );
++    static_cast< WildNote* >( note )->setNote(
++        WildNote::Fine, keeps + QStringLiteral( " " ) + gets + QStringLiteral( " " ) + tr( "Nothing is erased." ) );
++}
++
++/// Everything erasing the disk takes with it.
++QString
++ChoicePage::eraseWarning() const
++{
++    Device* device = const_cast< ChoicePage* >( this )->selectedDevice();
++    Device* before = device ? m_core->immutableDeviceCopy( device ) : nullptr;
++    qint64 used = 0;
++    bool known = true;
++    bool any = false;
++    if ( before )
++    {
++        for ( auto it = PartitionIterator::begin( before ); it != PartitionIterator::end( before ); ++it )
++        {
++            Partition* p = *it;
++            if ( Calamares::Partition::isPartitionFreeSpace( p ) || p->roles().has( PartitionRole::Extended ) )
++            {
++                continue;
++            }
++            any = true;
++            // A small one nobody can read, such as Windows' reserved
++            // partition, holds none of the person's files.
++            if ( p->used() > 0 )
++            {
++                used += p->used();
++            }
++            else if ( p->capacity() > qint64( 3e9 ) )
++            {
++                known = false;
++            }
++        }
++    }
++    const QString other = otherSystemName();
++    if ( !any )
++    {
++        return tr( "Everything on this disk is erased." );
++    }
++    if ( other.isEmpty() )
++    {
++        return tr( "Everything on this disk is erased. Copy anything you want to keep first." );
++    }
++    if ( !known || used < qint64( 1e9 ) )
++    {
++        return tr( "Everything on this disk is erased, including %1 and every file and program on it. Copy "
++                   "anything you want to keep first." )
++            .arg( other );
++    }
++    return tr( "Everything on this disk is erased, including %1 and the %2 of files and programs on it. Copy "
++               "anything you want to keep first." )
++        .arg( other, sizeText( used ) );
++}
++
+ void
+ ChoicePage::onEncryptWidgetStateChanged()
+ {
+@@ -1229,7 +1488,7 @@
+     QVBoxLayout* layout = new QVBoxLayout;
+     m_previewAfterFrame->setLayout( layout );
+     Calamares::unmarginLayout( layout );
+-    layout->setSpacing( 6 );
++    layout->setSpacing( 14 );
+ 
+     PartitionBarsView::NestedPartitionsMode mode
+         = Calamares::JobQueue::instance()->globalStorage()->value( "drawNestedPartitions" ).toBool()
+@@ -1257,29 +1516,36 @@
+                                     "then drag the bottom bar to resize</strong>" ) );
+         m_selectLabel->show();
+ 
++        QLabel* sizesLabel = new QLabel( tr( "How much should %1 get?" )
++                                             .arg( Calamares::Branding::instance()->shortProductName() ),
++                                         m_previewAfterFrame );
++        sizesLabel->setObjectName( "sectionTitle" );
++        sizesLabel->setWordWrap( true );
++        layout->addWidget( sizesLabel );
++        QWidget* sizes = new QWidget( m_previewAfterFrame );
++        sizes->setObjectName( "alongsideSizes" );
++        sizes->setAttribute( Qt::WA_StyledBackground );
++        QBoxLayout* sizesRow = new QHBoxLayout( sizes );
++        sizesRow->setContentsMargins( 3, 3, 3, 3 );
++        sizesRow->setSpacing( 0 );
++        for ( const char* name : { "smallest", "recommended", "half" } )
++        {
++            QPushButton* button = new QPushButton( sizes );
++            button->setObjectName( name );
++            button->setProperty( "segment", true );
++            button->setCheckable( true );
++            button->setFocusPolicy( Qt::TabFocus );
++            sizesRow->addWidget( button );
++        }
++        layout->addWidget( sizes, 0, Qt::AlignLeft );
++
+         m_afterPartitionSplitterWidget = new PartitionSplitterWidget( m_previewAfterFrame );
+         m_afterPartitionSplitterWidget->init( selectedDevice(), mode == PartitionBarsView::DrawNestedPartitions );
+         layout->addWidget( m_afterPartitionSplitterWidget );
+-
+-        layout->setSpacing( 8 );
+-        QHBoxLayout* caption = new QHBoxLayout;
+-        caption->setObjectName( "alongsideCaption" );
+-        QLabel* usedLabel = new QLabel( m_previewAfterFrame );
+-        usedLabel->setObjectName( "alongsideUsed" );
+-        QLabel* diskLabel = new QLabel( m_previewAfterFrame );
+-        diskLabel->setObjectName( "alongsideDisk" );
+-        caption->addWidget( usedLabel );
+-        caption->addStretch();
+-        caption->addWidget( diskLabel );
+-        layout->addLayout( caption );
+-        // A suggestion, not a new minimum: Windows mode needs about 45 GB
+-        // more once it is set up, and 40 GB alone runs out (D166).
+-        QLabel* hintLabel = new QLabel( tr( "Planning to use Windows mode? Give %1 100 GB or more." )
+-                                            .arg( Calamares::Branding::instance()->shortProductName() ),
+-                                        m_previewAfterFrame );
+-        hintLabel->setObjectName( "alongsideHint" );
+-        hintLabel->setWordWrap( true );
+-        layout->addWidget( hintLabel );
++        WildNote* note = new WildNote( m_previewAfterFrame );
++        note->setObjectName( "alongsideNote" );
++        layout->addWidget( note );
++        layout->addStretch();
+ 
+         // No boot loader menu: on BIOS computers GRUB goes on the disk Wild OS
+         // is installed to (see onLeave()).
+@@ -1331,8 +1597,17 @@
+         m_afterPartitionBarsView->setSelectionMode( QAbstractItemView::NoSelection );
+         m_afterPartitionLabelsView->setSelectionMode( QAbstractItemView::NoSelection );
+ 
+-        layout->addWidget( m_afterPartitionBarsView );
+-        layout->addWidget( m_afterPartitionLabelsView );
++        // The plan as Calamares draws it stays out of sight: all of the disk
++        // goes to one system, which one bar and a warning say better.
++        m_afterPartitionBarsView->hide();
++        m_afterPartitionLabelsView->hide();
++        layout->addWidget( new WildWholeBar( Calamares::Branding::instance()->shortProductName(),
++                                             sizeText( selectedDevice()->capacity() ),
++                                             m_previewAfterFrame ) );
++        WildNote* note = new WildNote( m_previewAfterFrame );
++        note->setNote( WildNote::Careful, eraseWarning() );
++        layout->addWidget( note );
++        layout->addStretch();
+ 
+         // No boot loader menu: on BIOS computers GRUB goes on the disk Wild OS
+         // is installed to (see onLeave()).
+@@ -1425,11 +1700,7 @@
+     }
+     else if ( efiSystemPartitions.count() == 1 )  //probably most usual situation
+     {
+-        m_efiLabel->setText( tr( "The EFI system partition at %1 will be used for "
+-                                 "starting %2.",
+-                                 "@info, %1 is partition path, %2 is product name" )
+-                                 .arg( efiSystemPartitions.first()->partitionPath() )
+-                                 .arg( Calamares::Branding::instance()->shortProductName() ) );
++        m_efiLabel->hide();
+     }
+     else
+     {
+@@ -1543,7 +1814,7 @@
+ 
+     for ( auto it = PartitionIterator::begin( currentDevice ); it != PartitionIterator::end( currentDevice ); ++it )
+     {
+-        if ( PartUtils::canBeResized( *it, o ) )
++        if ( canShrink( *it ) )
+         {
+             cDebug() << Logger::SubEntry << "contains resizable" << it;
+             atLeastOneCanBeResized = true;
+@@ -1560,6 +1831,10 @@
+     }
+ 
+     m_osproberEntriesCount = osproberEntriesForCurrentDevice.count();
++    if ( m_osproberEntriesCount == 0 && !systemPartitions().isEmpty() )
++    {
++        m_osproberEntriesCount = 1;  // Windows, which starts from another disk
++    }
+     if ( m_osproberEntriesCount == 0 )
+     {
+         m_osproberOneEntryName.clear();
+@@ -1572,7 +1847,9 @@
+     }
+     else if ( m_osproberEntriesCount == 1 )
+     {
+-        m_osproberOneEntryName = osproberEntriesForCurrentDevice.first().prettyName;
++        m_osproberOneEntryName = osproberEntriesForCurrentDevice.isEmpty()
++            ? QStringLiteral( "Windows" )
++            : osproberEntriesForCurrentDevice.first().prettyName;
+     }
+     else
+     {
+@@ -1596,7 +1873,10 @@
+     Q_UNUSED( atLeastOneCanBeReplaced )
+     force_uncheck( m_grp, m_replaceButton );
+ 
+-    if ( atLeastOneCanBeResized )
++    // A locked or full Windows cannot be made smaller, but the card stays, to
++    // say why, when This PC found the reason.
++    m_canMakeRoom = atLeastOneCanBeResized;
++    if ( m_osproberEntriesCount > 0 && ( atLeastOneCanBeResized || !alongsideBlockedReason().isEmpty() ) )
+     {
+         m_alongsideButton->show();
+     }
+@@ -1652,6 +1932,12 @@
+         force_uncheck( m_grp, m_replaceButton );
+     }
+ 
++    if ( atLeastOneIsMounted )
++    {
++        m_messageLabel->setText(
++            tr( "This storage device has one of its partitions <strong>mounted</strong>.", "@info" ) );
++    }
++
+     if ( m_somethingElseButton->isHidden() && m_alongsideButton->isHidden() && m_replaceButton->isHidden()
+          && m_eraseButton->isHidden() )
+     {
+@@ -1698,6 +1984,12 @@
+ {
+     auto sm_p = m_beforePartitionBarsView ? m_beforePartitionBarsView->selectionModel() : nullptr;
+ 
++    if ( m_config->installChoice() != InstallChoice::NoChoice && !isOffered( m_config->installChoice() ) )
++    {
++        cDebug() << "What was picked is not offered on this disk";
++        return false;
++    }
++
+     switch ( m_config->installChoice() )
+     {
+     case InstallChoice::NoChoice:
+@@ -1710,6 +2002,12 @@
+             cDebug() << "No partition selected for alongside or replace";
+             return false;
+         }
++        if ( m_config->installChoice() == InstallChoice::Alongside && m_afterPartitionSplitterWidget
++             && m_afterPartitionSplitterWidget->newPartitionSize() < qint64( 20e9 ) )
++        {
++            cDebug() << "No room was made for Wild OS";
++            return false;
++        }
+         break;
+     case InstallChoice::Erase:
+     case InstallChoice::Manual:
+@@ -1807,13 +2105,19 @@
+     }
+ }
+ 
+-/// A choice card: a title over one line of explanation.
+-static QString
+-cardText( const QString& title, const QString& body )
+-{
+-    return QStringLiteral( "<div style=\"font-size:15px; font-weight:600;\">%1</div>"
+-                           "<div style=\"margin-top:4px; font-size:13px; color:#c0c4d2;\">%2</div>" )
+-        .arg( title.toHtmlEscaped(), body.toHtmlEscaped() );
++/// Fills a choice card: a title over one line of explanation.
++static void
++setCard( PrettyRadioButton* card, const QString& title, const QString& body )
++{
++    card->setText( QStringLiteral( "<div style=\"font-size:15px; font-weight:600;\">%1</div>"
++                                   "<div style=\"margin-top:4px; font-size:13px; color:#c0c4d2;\">%2</div>" )
++                       .arg( title.toHtmlEscaped(), body.toHtmlEscaped() ) );
++    // Without a name of its own the button takes the label's, and a screen reader reads out the tags.
++    if ( auto* radio = card->findChild< QRadioButton* >() )
++    {
++        radio->setAccessibleName( title );
++        radio->setAccessibleDescription( body );
++    }
+ }
+ 
+ void
+@@ -1821,8 +2125,8 @@
+ {
+     if ( m_somethingElseButton )
+     {
+-        m_somethingElseButton->setText(
+-            cardText( tr( "Something else" ), tr( "Choose disks and partitions yourself. For experienced users." ) ) );
++        setCard( m_somethingElseButton, tr( "Set up disks yourself" ),
++                      tr( "Choose partitions and what each is for. For experienced users." ) );
+     }
+ }
+ 
+@@ -1840,7 +2144,8 @@
+         return QString();
+     }
+     const auto entries = getOsproberEntriesForDevice( device );
+-    bool allWindows = !entries.isEmpty();
++    // Without an entry, only Windows is ever found.
++    bool allWindows = !entries.isEmpty() || !systemPartitions().isEmpty();
+     for ( const auto& entry : entries )
+     {
+         allWindows = allWindows && entry.prettyName.contains( QStringLiteral( "Windows" ), Qt::CaseInsensitive );
+@@ -1860,21 +2165,13 @@
+ ChoicePage::alongsideBlockedReason() const
+ {
+     const QString reason = Calamares::JobQueue::instance()->globalStorage()->value( "alongsideBlocked" ).toString();
+-    if ( reason == QStringLiteral( "bitlocker" ) )
+-    {
+-        return tr( "Not available while BitLocker is on in Windows. See Before we start." );
+-    }
+-    if ( reason == QStringLiteral( "faststartup" ) )
+-    {
+-        return tr( "Not available while Windows Fast Startup is on. See Before we start." );
+-    }
+-    if ( reason == QStringLiteral( "dirty" ) )
++    if ( reason == QStringLiteral( "space" ) )
+     {
+-        return tr( "Not available until Windows is shut down fully. See Before we start." );
++        return tr( "Not available until Windows has 40 GB free. See This PC." );
+     }
+-    if ( reason == QStringLiteral( "space" ) )
++    if ( !reason.isEmpty() )
+     {
+-        return tr( "Windows needs 40 GB free for this. See Before we start." );
++        return tr( "Not available until the Windows settings on This PC are changed." );
+     }
+     return QString();
+ }
+@@ -1886,7 +2183,7 @@
+     {
+         return;
+     }
+-    const bool blocked = !alongsideBlockedReason().isEmpty();
++    const bool blocked = !alongsideBlockedReason().isEmpty() || !m_canMakeRoom;
+     if ( blocked == !m_alongsideButton->isEnabled() )
+     {
+         return;
+@@ -1947,7 +2244,6 @@
+         return;
+     }
+     const auto* model = m_beforePartitionBarsView->model();
+-    Logger::Once o;
+     QModelIndex best;
+     qint64 bestScore = -1;
+     std::function< void( const QModelIndex& ) > visit = [ & ]( const QModelIndex& parent )
+@@ -1956,7 +2252,7 @@
+         {
+             const QModelIndex index = model->index( row, 0, parent );
+             auto* part = static_cast< Partition* >( index.data( PartitionModel::PartitionPtrRole ).value< void* >() );
+-            if ( part && PartUtils::canBeResized( part, o ) )
++            if ( part && canShrink( part ) )
+             {
+                 // A partition with a system on it beats a bigger one without.
+                 bool hasSystem = false;
+@@ -2003,7 +2299,14 @@
+ ChoicePage::setLastSelectedDeviceIndex( int index )
+ {
+     m_lastSelectedDeviceIndex = index;
+-    m_drivesCombo->setCurrentIndex( m_lastSelectedDeviceIndex );
++    {
++        QSignalBlocker b( m_drivesCombo );
++        m_drivesCombo->setCurrentIndex( m_lastSelectedDeviceIndex );
++    }
++    // What the disk editor planned goes with it, on every disk. It marks what
++    // to start from as soon as it opens, which the core does not count as a
++    // change, so this never asks whether there are any.
++    applyDeviceChoice( true );
+ }
+ 
+ QWidget*
+@@ -2128,62 +2431,58 @@
+     const QString other = otherSystemName();
+     const bool keepPossible = m_alongsideButton && !m_alongsideButton->isHidden();
+ 
+-    if ( m_osproberEntriesCount <= 0 && hasWildOsInstall( selectedDevice() ? m_core->immutableDeviceCopy( selectedDevice() ) : nullptr ) )
++    Device* device = selectedDevice();
++    const QString size = device ? sizeText( device->capacity() ) : QString();
++    const bool oneDisk = m_core->deviceModel()->rowCount() < 2;
++    const QString useAll = tr( "Use the whole disk" );
++
++    if ( m_osproberEntriesCount <= 0 && hasWildOsInstall( device ? m_core->immutableDeviceCopy( device ) : nullptr ) )
+     {
+         m_messageLabel->setText( tr( "%1 is already installed on this disk. Installing it again replaces it, "
+                                      "and everything else on the disk." )
+                                      .arg( product ) );
+-        m_eraseButton->setText( cardText( tr( "Replace everything on this disk" ),
+-                                          tr( "Erases the whole disk, the %1 already on it and your files "
+-                                              "included. Copy anything you want to keep somewhere safe first." )
+-                                              .arg( product ) ) );
++        setCard( m_eraseButton, useAll,
++                      tr( "Everything on the disk is erased, the %1 already on it and your files included." )
++                          .arg( product ) );
+     }
+     else if ( m_osproberEntriesCount <= 0 )
+     {
+-        m_messageLabel->setText( tr( "There is no other system on this disk, so %1 can use all of it." ).arg( product ) );
+-        m_eraseButton->setText( cardText( tr( "Replace everything on this disk" ),
+-                                          tr( "Erases the whole disk. Copy anything you want to keep somewhere "
+-                                              "safe first." ) ) );
++        m_messageLabel->setText( ( oneDisk ? tr( "This PC has one %1 disk with no other system on it." )
++                                           : tr( "This is a %1 disk with no other system on it." ) )
++                                     .arg( size ) );
++        setCard( m_eraseButton, useAll, tr( "Everything on the disk is erased." ) );
+     }
+     else if ( !other.isEmpty() )
+     {
+         m_messageLabel->setText(
+-            keepPossible ? tr( "We found %1 on this computer. You can keep it and choose which one to use each "
+-                               "time you start up." )
+-                               .arg( other )
++            keepPossible ? ( oneDisk ? tr( "This PC has one %1 disk with %2 on it." )
++                                     : tr( "This is a %1 disk with %2 on it." ) )
++                               .arg( size, other )
+                          : tr( "We found %1 on this computer, but %2 cannot make room beside it. It may be short "
+                                "of free space, or locked with BitLocker." )
+                                .arg( other, product ) );
+-        m_eraseButton->setText(
+-            cardText( tr( "Replace %1 with %2" ).arg( other, product ),
+-                      tr( "Erases the whole disk, %1 and your files included. Copy anything you want to keep "
+-                          "somewhere safe first." )
+-                          .arg( other ) ) );
+-        m_alongsideButton->setText(
+-            cardText( tr( "Install alongside %1" ).arg( other ),
++        setCard( m_eraseButton, tr( "Replace %1 with %2" ).arg( other, product ),
++                      tr( "%1 gets the whole disk. %2 and every file on it are erased." ).arg( product, other ) );
++        setCard( m_alongsideButton, tr( "Keep %1 and add %2" ).arg( other, product ),
+                       alongsideBlockedReason().isEmpty()
+-                          ? tr( "Keeps %1 and all your files. Drag the divider to share the space." ).arg( other )
+-                          : alongsideBlockedReason() ) );
+-        if ( keepPossible && !m_alongsideButton->isEnabled() )
+-        {
+-            m_messageLabel->setText( tr( "We found %1 on this computer. To keep it, first change the Windows "
+-                                         "settings listed in Before we start." )
+-                                         .arg( other ) );
+-        }
++                          ? tr( "You pick which to use each time the PC starts. Nothing is erased." )
++                          : alongsideBlockedReason() );
+     }
+     else
+     {
+         m_messageLabel->setText(
+-            keepPossible ? tr( "We found other systems on this computer. You can keep them and choose which one to "
+-                               "use each time you start up." )
++            keepPossible ? ( oneDisk ? tr( "This PC has one %1 disk with other systems on it." )
++                                     : tr( "This is a %1 disk with other systems on it." ) )
++                               .arg( size )
+                          : tr( "We found other systems on this computer, but %1 cannot make room beside them." )
+                                .arg( product ) );
+-        m_eraseButton->setText( cardText( tr( "Replace everything on this disk" ),
+-                                          tr( "Erases the whole disk, the other systems and your files "
+-                                              "included. Copy anything you want to keep somewhere safe first." ) ) );
+-        m_alongsideButton->setText(
+-            cardText( tr( "Install alongside the other systems" ),
+-                      tr( "Keeps them and all your files. Drag the divider to share the space." ) ) );
++        setCard( m_eraseButton, useAll,
++                      tr( "%1 gets the whole disk. The other systems and every file on them are erased." )
++                          .arg( product ) );
++        setCard( m_alongsideButton, tr( "Keep the other systems and add %1" ).arg( product ),
++                      alongsideBlockedReason().isEmpty()
++                          ? tr( "You pick which to use each time the PC starts. Nothing is erased." )
++                          : alongsideBlockedReason() );
+     }
+-    m_replaceButton->setText( cardText( tr( "Replace a partition" ), tr( "Replaces a partition with %1." ).arg( product ) ) );
++    setCard( m_replaceButton, tr( "Replace a partition" ), tr( "Replaces a partition with %1." ).arg( product ) );
+ }
+--- a/src/modules/partition/gui/ChoicePage.h
++++ b/src/modules/partition/gui/ChoicePage.h
+@@ -117,6 +117,7 @@
+ 
+ private:
+     bool calculateNextEnabled() const;
++    bool isOffered( Config::InstallChoice choice ) const;
+     void updateNextEnabled();
+     void setupChoices();
+     void checkInstallChoiceRadioButton( Config::InstallChoice choice );  ///< Sets the chosen button to "on"
+@@ -130,7 +131,8 @@
+ 
+     /* Change the UI depending on the device selected. */
+     void hideButtons();  // Hide everything when no device
+-    void applyDeviceChoice();  // Start scanning new device
++    /// @p revert undoes what was planned on every disk even when no jobs are waiting
++    void applyDeviceChoice( bool revert = false );  // Start scanning new device
+     void continueApplyDeviceChoice();  // .. called after scan
+ 
+     void updateDeviceStatePreview();
+@@ -184,6 +186,14 @@
+     QString alongsideBlockedReason() const;
+     void storePlan();
+     void autoSelectPartitionToShrink();
++    QStringList systemPartitions() const;
++    bool canShrink( Partition* candidate );
++    double wantedGB() const;
++    void updateAlongsideNote();
++    QString eraseWarning() const;
++    QString m_keptName;
++    qint64 m_keptUsed = 0;
++    bool m_canMakeRoom = false;  ///< Something on this disk can be made smaller
+     int m_osproberEntriesCount = -1;
+     QString m_osproberOneEntryName;
+ 
+--- a/src/modules/partition/gui/DiskEditorPage.cpp
++++ b/src/modules/partition/gui/DiskEditorPage.cpp
+@@ -17,6 +17,7 @@
+ #include "core/PartitionCoreModule.h"
+ #include "core/PartitionInfo.h"
+ #include "gui/EncryptWidget.h"
++#include "gui/WildWidgets.h"
+ 
+ #include "GlobalStorage.h"
+ #include "JobQueue.h"
+@@ -30,11 +31,11 @@
+ #include <kpmcore/fs/filesystem.h>
+ #include <kpmcore/fs/luks.h>
+ 
++#include <QApplication>
+ #include <QBoxLayout>
+ #include <QCheckBox>
+ #include <QComboBox>
+-#include <QGridLayout>
+-#include <QIntValidator>
++#include <QFocusEvent>
+ #include <QLabel>
+ #include <QLineEdit>
+ #include <QMouseEvent>
+@@ -44,6 +45,9 @@
+ #include <QRegularExpression>
+ #include <QScrollArea>
+ #include <QSlider>
++#include <QStandardItemModel>
++#include <QStyle>
++#include <QTimer>
+ 
+ #include <limits>
+ 
+@@ -66,6 +70,12 @@
+ 
+ static constexpr qint64 GB = 1000LL * 1000 * 1000;
+ static constexpr qint64 BOOT_SIZE = 1024LL * 1024 * 1024;
++/// The least a system part can be: partition.conf's 20 GiB, and the start-up partition made with it.
++static constexpr qint64 SYSTEM_LEAST = 23 * GB;
++/// What an install asks for when all of it goes in one part.
++static constexpr qint64 SYSTEM_WANTED = 40 * GB;
++/// Nothing Wild OS could be given fits in less, so such a part is left alone.
++static constexpr qint64 USABLE_LEAST = 3 * GB;
+ 
+ static QString
+ gbText( qint64 bytes )
+@@ -86,9 +96,6 @@
+     return text.isRightToLeft() ? QChar( 0x2067 ) + text + QChar( 0x2069 ) : text;
+ }
+ 
+-/// The roles people pick, in the order of the buttons.
+-static const QStringList pickableRoles { "system", "home", "swap", "shared", "unused" };
+-
+ static QColor
+ roleColour( const QString& role )
+ {
+@@ -108,15 +115,8 @@
+     {
+         return QColor( 0x8f, 0xd6, 0xc4 );
+     }
+-    if ( role == "windows" )
+-    {
+-        return QColor( 0x6c, 0x7a, 0x99 );
+-    }
+-    if ( role.isEmpty() )
+-    {
+-        return QColor( 0xe8, 0xec, 0xf8, 0x60 );
+-    }
+-    return QColor( 0x9a, 0xa4, 0xbd );
++    // Everything Wild OS leaves alone looks the same, as on the other pages.
++    return QColor( 255, 255, 255, 41 );
+ }
+ 
+ /// The disk map: one block per partition, sized by its share of the disk.
+@@ -127,7 +127,7 @@
+     explicit DiskMapView( QWidget* parent )
+         : QWidget( parent )
+     {
+-        setFixedHeight( 46 );
++        setFixedHeight( WILD_BAR_HEIGHT );
+         setCursor( Qt::PointingHandCursor );
+     }
+     void setEntries( const QVector< DiskEditorPage::Entry >& entries, qint64 selected )
+@@ -149,12 +149,26 @@
+         {
+             total += e.last - e.first + 1;
+         }
+-        const qreal gap = 2;
+-        const qreal usable = width() - gap * qMax( 0, int( m_entries.count() ) - 1 );
++        const qreal gap = WILD_BAR_GAP;
++        // Small parts get a width that can be seen and clicked, which the
++        // others give up between them.
++        static constexpr qreal least = 6;
++        qreal usable = width() - gap * qMax( 0, int( m_entries.count() ) - 1 );
++        const qreal all = usable;
++        qint64 shared = total;
++        for ( const auto& e : m_entries )
++        {
++            if ( total > 0 && all * qreal( e.last - e.first + 1 ) / total < least )
++            {
++                usable -= least;
++                shared -= e.last - e.first + 1;
++            }
++        }
+         qreal x = 0;
+         for ( const auto& e : m_entries )
+         {
+-            const qreal w = total > 0 ? qMax< qreal >( 6, usable * qreal( e.last - e.first + 1 ) / total ) : 0;
++            const qint64 size = e.last - e.first + 1;
++            const qreal w = total <= 0 ? 0 : all * qreal( size ) / total < least ? least : usable * qreal( size ) / shared;
+             out.append( QRectF( x, 0, w, height() ) );
+             x += w + gap;
+         }
+@@ -165,40 +179,35 @@
+     {
+         QPainter p( this );
+         p.setRenderHint( QPainter::Antialiasing );
+-        QPainterPath clip;
+-        clip.addRoundedRect( QRectF( rect() ), 10, 10 );
+-        p.setClipPath( clip );
+         const auto rects = blocks();
+         QFont f = font();
+-        f.setPixelSize( 11 );
+-        f.setWeight( QFont::DemiBold );
++        f.setPixelSize( 13 );
+         p.setFont( f );
+         for ( int i = 0; i < m_entries.count(); ++i )
+         {
+             const auto& e = m_entries[ i ];
+             const QRectF r = rects[ i ];
++            const QPainterPath shape = wildBarPart( r, i == 0, i == m_entries.count() - 1 );
++            const bool ours = e.role == "system" || e.role == "boot" || e.role == "home" || e.role == "swap"
++                || e.role == "shared";
++            p.fillPath( shape, e.colour );
+             if ( !e.partition )
+             {
+-                p.fillRect( r, QColor( 255, 255, 255, 15 ) );
+-                p.setPen( QPen( QColor( 255, 255, 255, 60 ), 1, Qt::DashLine ) );
+-                p.drawRect( r.adjusted( 0.5, 0.5, -0.5, -0.5 ) );
+-            }
+-            else
+-            {
+-                p.fillRect( r, e.colour );
++                p.setPen( QPen( QColor( 255, 255, 255, 70 ), 1, Qt::DashLine ) );
++                p.drawPath( wildBarPart( r.adjusted( 0.5, 0.5, -0.5, -0.5 ), i == 0, i == m_entries.count() - 1 ) );
+             }
+             if ( e.first == m_selected )
+             {
+                 p.setPen( QPen( Qt::white, 2 ) );
+-                p.drawRect( r.adjusted( 1, 1, -1, -1 ) );
++                p.drawPath( wildBarPart( r.adjusted( 1, 1, -1, -1 ), i == 0, i == m_entries.count() - 1 ) );
+             }
+-            const QString label = e.partition ? e.name : tr( "Free space" );
++            const QString label = e.name;
+             if ( r.width() > 70 )
+             {
+-                p.setPen( e.partition ? QColor( 0x0f, 0x15, 0x30 ) : QColor( 232, 236, 248, 180 ) );
+-                p.drawText( r.adjusted( 8, 0, -4, -6 ),
+-                            Qt::AlignLeft | Qt::AlignBottom,
+-                            inReadingOrder( p.fontMetrics().elidedText( label, Qt::ElideRight, int( r.width() ) - 12 ) ) );
++                p.setPen( ours ? QColor( 0x0f, 0x15, 0x30 ) : QColor( 0xee, 0xf1, 0xf8 ) );
++                p.drawText( r.adjusted( 14, 0, -6, 0 ),
++                            Qt::AlignLeft | Qt::AlignVCenter,
++                            inReadingOrder( p.fontMetrics().elidedText( label, Qt::ElideRight, int( r.width() ) - 20 ) ) );
+             }
+         }
+     }
+@@ -208,7 +217,7 @@
+         const auto rects = blocks();
+         for ( int i = 0; i < rects.count(); ++i )
+         {
+-            if ( rects[ i ].contains( event->position() ) && m_entries[ i ].partition )
++            if ( rects[ i ].contains( event->position() ) )
+             {
+                 Q_EMIT picked( m_entries[ i ].first );
+             }
+@@ -220,141 +229,51 @@
+     qint64 m_selected = -1;
+ };
+ 
+-/// The partition list: colour, plain name and detail, size, and Keep as is or New.
+-class PartitionRowsView : public QWidget
++/** @brief One part of the disk in the list
++ *
++ * Its name and what is on it, and at the end the menu that says what it is
++ * for. A part that can't be given another job says "Keep as it is" there, and
++ * takes the focus itself so that the keyboard can still pick it.
++ */
++class PartitionRow : public QWidget
+ {
+     Q_OBJECT
+ public:
+-    explicit PartitionRowsView( QWidget* parent )
++    PartitionRow( qint64 first, QWidget* parent )
+         : QWidget( parent )
++        , m_first( first )
+     {
+-        setCursor( Qt::PointingHandCursor );
+-        setFocusPolicy( Qt::StrongFocus );
+-    }
+-    void setEntries( const QVector< DiskEditorPage::Entry >& entries, qint64 selected )
+-    {
+-        m_entries.clear();
+-        for ( const auto& e : entries )
+-        {
+-            if ( e.partition )
+-            {
+-                m_entries.append( e );
+-            }
+-        }
+-        m_selected = selected;
+-        setMinimumHeight( int( m_entries.count() ) * rowHeight );
+-        update();
++        setObjectName( "partRow" );
++        setAttribute( Qt::WA_StyledBackground );
+     }
+-    QSize sizeHint() const override { return QSize( 300, int( m_entries.count() ) * rowHeight ); }
+ 
+ Q_SIGNALS:
+     void picked( qint64 first );
+ 
+ protected:
+-    static constexpr int rowHeight = 48;
+-
+-    void paintEvent( QPaintEvent* ) override
++    void mousePressEvent( QMouseEvent* ) override { Q_EMIT picked( m_first ); }
++    void focusInEvent( QFocusEvent* event ) override
+     {
+-        QPainter p( this );
+-        p.setRenderHint( QPainter::Antialiasing );
+-        QFont name = font();
+-        name.setPixelSize( 13 );
+-        QFont small = font();
+-        small.setPixelSize( 11 );
+-        QFont size = font();
+-        size.setPixelSize( 12 );
+-        for ( int i = 0; i < m_entries.count(); ++i )
+-        {
+-            const auto& e = m_entries[ i ];
+-            const QRectF row( 0, i * rowHeight, width(), rowHeight );
+-            const bool selected = e.first == m_selected;
+-            if ( selected )
+-            {
+-                p.fillRect( row, QColor( 143, 180, 255, 31 ) );
+-            }
+-            p.setPen( QColor( 255, 255, 255, 15 ) );
+-            p.drawLine( row.bottomLeft() - QPointF( 0, 0.5 ), row.bottomRight() - QPointF( 0, 0.5 ) );
+-
+-            p.setPen( Qt::NoPen );
+-            p.setBrush( e.colour );
+-            p.drawRoundedRect( QRectF( 14, row.center().y() - 6, 12, 12 ), 3, 3 );
+-
+-            // Right to left: the tag, then the size.
+-            const QString tag = e.isNew ? tr( "New" ) : tr( "Keep as is" );
+-            p.setFont( small );
+-            name.setWeight( e.isNew ? QFont::DemiBold : QFont::Normal );
+-            QFont tagFont = small;
+-            tagFont.setWeight( e.isNew ? QFont::DemiBold : QFont::Normal );
+-            p.setFont( tagFont );
+-            const qreal tagW = p.fontMetrics().horizontalAdvance( tag ) + 16;
+-            const QRectF tagRect( width() - 14 - tagW, row.center().y() - 11, tagW, 22 );
+-            p.setBrush( e.isNew ? QColor( 143, 180, 255, 46 ) : QColor( 255, 255, 255, 20 ) );
+-            p.drawRoundedRect( tagRect, 11, 11 );
+-            p.setPen( e.isNew ? QColor( 0xc9, 0xd8, 0xff ) : QColor( 232, 236, 248, 204 ) );
+-            p.drawText( tagRect, Qt::AlignCenter, tag );
+-
+-            p.setFont( size );
+-            const QString sizeText = gbText( ( e.last - e.first + 1 ) * m_sectorSize );
+-            const qreal sizeW = p.fontMetrics().horizontalAdvance( sizeText );
+-            const QRectF sizeRect( tagRect.left() - 12 - sizeW, row.top(), sizeW, rowHeight );
+-            p.setPen( QColor( 232, 236, 248, 204 ) );
+-            p.drawText( sizeRect, Qt::AlignVCenter | Qt::AlignRight, sizeText );
+-
+-            const qreal textLeft = 38;
+-            const qreal textWidth = sizeRect.left() - 12 - textLeft;
+-            name.setWeight( selected ? QFont::DemiBold : QFont::Normal );
+-            p.setFont( name );
+-            p.setPen( QColor( 0xee, 0xf1, 0xf8 ) );
+-            p.drawText( QRectF( textLeft, row.top() + 7, textWidth, 18 ),
+-                        Qt::AlignLeft | Qt::AlignVCenter,
+-                        inReadingOrder( p.fontMetrics().elidedText( e.name, Qt::ElideRight, int( textWidth ) ) ) );
+-            p.setFont( small );
+-            p.setPen( QColor( 232, 236, 248, 184 ) );
+-            p.drawText( QRectF( textLeft, row.top() + 25, textWidth, 15 ),
+-                        Qt::AlignLeft | Qt::AlignVCenter,
+-                        inReadingOrder( p.fontMetrics().elidedText( e.detail, Qt::ElideRight, int( textWidth ) ) ) );
+-        }
++        QWidget::focusInEvent( event );
++        Q_EMIT picked( m_first );
+     }
+-
+-    void mousePressEvent( QMouseEvent* event ) override
++    bool eventFilter( QObject* watched, QEvent* event ) override
+     {
+-        const int i = int( event->position().y() ) / rowHeight;
+-        if ( i >= 0 && i < m_entries.count() )
++        if ( event->type() == QEvent::Wheel )
+         {
+-            Q_EMIT picked( m_entries[ i ].first );
++            // The list scrolls. The menu under the pointer must not change.
++            event->ignore();
++            return true;
+         }
+-    }
+-
+-    void keyPressEvent( QKeyEvent* event ) override
+-    {
+-        int i = -1;
+-        for ( int j = 0; j < m_entries.count(); ++j )
+-        {
+-            if ( m_entries[ j ].first == m_selected )
+-            {
+-                i = j;
+-            }
+-        }
+-        if ( event->key() == Qt::Key_Down && i + 1 < m_entries.count() )
+-        {
+-            Q_EMIT picked( m_entries[ i + 1 ].first );
+-        }
+-        else if ( event->key() == Qt::Key_Up && i > 0 )
++        if ( event->type() == QEvent::FocusIn || event->type() == QEvent::MouseButtonPress )
+         {
+-            Q_EMIT picked( m_entries[ i - 1 ].first );
+-        }
+-        else
+-        {
+-            QWidget::keyPressEvent( event );
++            Q_EMIT picked( m_first );
+         }
++        return QWidget::eventFilter( watched, event );
+     }
+ 
+-public:
+-    qint64 m_sectorSize = 512;
+-
+ private:
+-    QVector< DiskEditorPage::Entry > m_entries;
+-    qint64 m_selected = -1;
++    qint64 m_first;
+ };
+ 
+ static QLabel*
+@@ -372,11 +291,10 @@
+ {
+     setObjectName( "DiskEditorPage" );
+     auto* page = new QVBoxLayout( this );
+-    page->setContentsMargins( 0, 0, 0, 0 );
++    // The 4 pixels the QML pages keep for their focus rings.
++    page->setContentsMargins( 4, 0, 4, 0 );
+     page->setSpacing( 16 );
+ 
+-    auto* header = new QHBoxLayout;
+-    header->setSpacing( 16 );
+     auto* titles = new QVBoxLayout;
+     titles->setSpacing( 6 );
+     auto* title = makeLabel( "editorTitle", this );
+@@ -386,10 +304,7 @@
+     m_subtitle->setWordWrap( true );
+     titles->addWidget( title );
+     titles->addWidget( m_subtitle );
+-    header->addLayout( titles, 1 );
+-    auto* undo = new QPushButton( tr( "Undo all changes" ), this );
+-    header->addWidget( undo, 0, Qt::AlignBottom );
+-    page->addLayout( header );
++    page->addLayout( titles );
+ 
+     // With more than one disk, which one is shown.
+     m_disks = new QComboBox( this );
+@@ -400,88 +315,38 @@
+     m_map = new DiskMapView( this );
+     page->addWidget( m_map );
+ 
+-    auto* body = new QHBoxLayout;
+-    body->setSpacing( 18 );
+-
+     auto* listCard = new QWidget( this );
+     listCard->setObjectName( "editorCard" );
+     listCard->setAttribute( Qt::WA_StyledBackground );
+     auto* listLayout = new QVBoxLayout( listCard );
+-    listLayout->setContentsMargins( 0, 0, 0, 0 );
+-    listLayout->setSpacing( 0 );
+-    auto* scroll = new QScrollArea( listCard );
+-    scroll->setFrameShape( QFrame::NoFrame );
+-    scroll->setWidgetResizable( true );
+-    m_rows = new PartitionRowsView( scroll );
+-    scroll->setWidget( m_rows );
+-    listLayout->addWidget( scroll, 1 );
+-    auto* listButtons = new QHBoxLayout;
+-    listButtons->setContentsMargins( 14, 7, 14, 7 );
+-    listButtons->setSpacing( 8 );
+-    m_add = new QPushButton( tr( "Add partition" ), listCard );
+-    m_add->setObjectName( "smallButton" );
+-    m_delete = new QPushButton( tr( "Delete" ), listCard );
+-    m_delete->setObjectName( "smallButton" );
+-    listButtons->addWidget( m_add );
+-    listButtons->addWidget( m_delete );
+-    listButtons->addStretch();
+-    listLayout->addLayout( listButtons );
+-    body->addWidget( listCard, 125 );
+-
+-    auto* panel = new QWidget( this );
+-    panel->setObjectName( "editorCard" );
++    listLayout->setContentsMargins( 1, 1, 1, 1 );
++    m_scroll = new QScrollArea( listCard );
++    m_scroll->setFrameShape( QFrame::NoFrame );
++    m_scroll->setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
++    m_scroll->setWidgetResizable( true );
++    m_scroll->setFocusPolicy( Qt::NoFocus );
++    auto* list = new QWidget( m_scroll );
++    m_rows = new QVBoxLayout( list );
++    m_rows->setContentsMargins( 0, 0, 0, 0 );
++    m_rows->setSpacing( 0 );
++    m_rows->addStretch();
++    m_scroll->setWidget( list );
++    listLayout->addWidget( m_scroll );
++    page->addWidget( listCard, 1 );
++
++    // What can be changed about the picked part, shown under its row.
++    auto* panel = new QWidget( list );
++    m_options = panel;
++    panel->setObjectName( "partOptions" );
+     panel->setAttribute( Qt::WA_StyledBackground );
++    panel->hide();
+     auto* panelLayout = new QVBoxLayout( panel );
+-    panelLayout->setContentsMargins( 18, 18, 18, 18 );
++    panelLayout->setContentsMargins( 40, 4, 18, 14 );
+     panelLayout->setSpacing( 12 );
+-    m_panelTitle = makeLabel( "panelTitle", panel );
+-    m_panelTitle->setWordWrap( true );
+-    panelLayout->addWidget( m_panelTitle );
+     m_panelNote = makeLabel( "panelNote", panel );
+     m_panelNote->setWordWrap( true );
+     panelLayout->addWidget( m_panelNote );
+ 
+-    m_roleBox = new QWidget( panel );
+-    auto* roleLayout = new QVBoxLayout( m_roleBox );
+-    roleLayout->setContentsMargins( 0, 0, 0, 0 );
+-    roleLayout->setSpacing( 8 );
+-    auto* useFor = makeLabel( "panelCaption", m_roleBox );
+-    useFor->setText( tr( "Use for" ) );
+-    roleLayout->addWidget( useFor );
+-    auto* chips = new QGridLayout;
+-    chips->setSpacing( 6 );
+-    const QStringList roleNames { tr( "Wild OS system" ), tr( "Your files" ), tr( "Swap" ),
+-                                  tr( "Shared with Windows" ), tr( "Don't use" ) };
+-    int widest = 0;
+-    for ( int i = 0; i < pickableRoles.count(); ++i )
+-    {
+-        auto* chip = new QPushButton( roleNames[ i ], m_roleBox );
+-        chip->setObjectName( "roleChip" );
+-        chip->setCheckable( true );
+-        chip->ensurePolished();
+-        widest = qMax( widest, chip->sizeHint().width() );
+-        m_roleButtons.append( chip );
+-        const QString role = pickableRoles[ i ];
+-        connect( chip,
+-                 &QPushButton::clicked,
+-                 this,
+-                 [ this, role ]
+-                 {
+-                     const bool newRole = roleOf( nullptr ) != role;
+-                     Q_UNUSED( newRole )
+-                     apply( role, -1, m_encrypt->isChecked(), m_erase->isChecked() );
+-                 } );
+-    }
+-    // Three to a row, or fewer where a language's words need the room.
+-    static constexpr int panelInside = 266;
+-    const int columns = qBound( 1, ( panelInside + chips->spacing() ) / ( widest + chips->spacing() ), 3 );
+-    for ( int i = 0; i < m_roleButtons.count(); ++i )
+-    {
+-        chips->addWidget( m_roleButtons[ i ], i / columns, i % columns );
+-    }
+-    roleLayout->addLayout( chips );
+-    panelLayout->addWidget( m_roleBox );
+-
+     m_sizeBox = new QWidget( panel );
+     auto* sizeLayout = new QVBoxLayout( m_sizeBox );
+     sizeLayout->setContentsMargins( 0, 0, 0, 0 );
+@@ -492,9 +357,12 @@
+     auto* sizeRow = new QHBoxLayout;
+     sizeRow->setSpacing( 12 );
+     m_size = new QSlider( Qt::Horizontal, m_sizeBox );
++    m_size->setAccessibleName( tr( "Size" ) );
++    m_size->setFocusPolicy( Qt::TabFocus );
+     m_sizeField = new QLineEdit( m_sizeBox );
+     m_sizeField->setObjectName( "sizeField" );
+-    m_sizeField->setFixedWidth( 78 );
++    m_sizeField->setFixedWidth( 90 );
++    m_sizeField->setAccessibleName( tr( "Size in GB" ) );
+     sizeRow->addWidget( m_size, 1 );
+     sizeRow->addWidget( m_sizeField );
+     sizeLayout->addLayout( sizeRow );
+@@ -530,12 +398,21 @@
+     m_path = makeLabel( "devicePath", panel );
+     m_path->setWordWrap( true );
+     panelLayout->addWidget( m_path );
+-    panelLayout->addStretch();
+-    body->addWidget( panel, 100 );
+-    page->addLayout( body, 1 );
+ 
+-    m_summary = makeLabel( "editorSummary", this );
+-    m_summary->setWordWrap( true );
++    auto* buttons = new QHBoxLayout;
++    buttons->setSpacing( 10 );
++    m_add = new QPushButton( tr( "Add partition" ), this );
++    m_delete = new QPushButton( tr( "Delete" ), this );
++    auto* undo = new QPushButton( tr( "Undo all changes" ), this );
++    for ( auto* button : { m_add, m_delete, undo } )
++    {
++        button->setObjectName( "smallButton" );
++        buttons->addWidget( button );
++    }
++    buttons->addStretch();
++    page->addLayout( buttons );
++
++    m_summary = new WildNote( this );
+     page->addWidget( m_summary );
+ 
+     // The focus edge is for the keyboard, so a click doesn't leave it behind.
+@@ -550,7 +427,6 @@
+         rebuild();
+     } );
+     connect( m_map, &DiskMapView::picked, this, &DiskEditorPage::select );
+-    connect( m_rows, &PartitionRowsView::picked, this, &DiskEditorPage::select );
+     connect( m_add, &QPushButton::clicked, this, &DiskEditorPage::addPartition );
+     connect( m_delete, &QPushButton::clicked, this, &DiskEditorPage::deleteSelected );
+     connect( m_encrypt, &QCheckBox::toggled, this, [ this ]( bool on ) {
+@@ -569,12 +445,29 @@
+         if ( !m_updating )
+         {
+             m_sizeField->setText( tr( "%1 GB" ).arg( gb ) );
++            if ( !m_size->isSliderDown() )
++            {
++                m_sizeSettled->start();  // Moved with the keyboard
++            }
+         }
+     } );
++    // The keyboard never lets go of the slider, so its size counts once it rests.
++    m_sizeSettled = new QTimer( this );
++    m_sizeSettled->setSingleShot( true );
++    m_sizeSettled->setInterval( 500 );
++    connect( m_sizeSettled, &QTimer::timeout, this, [ this ] {
++        apply( roleOf( nullptr ), qint64( m_size->value() ) * GB, m_encrypt->isChecked(), m_erase->isChecked() );
++    } );
+     connect( m_size, &QSlider::sliderReleased, this, [ this ] {
+         apply( roleOf( nullptr ), qint64( m_size->value() ) * GB, m_encrypt->isChecked(), m_erase->isChecked() );
+     } );
+     connect( m_sizeField, &QLineEdit::editingFinished, this, [ this ] {
++        // Also comes when the field is hidden because another part was picked:
++        // the size is not for that one.
++        if ( m_updating || !m_sizeField->isModified() )
++        {
++            return;
++        }
+         bool ok = false;
+         // The unit is in the language of the installer; only the number counts.
+         static const QRegularExpression number( QStringLiteral( "[0-9]+" ) );
+@@ -590,6 +483,7 @@
+     } );
+     connect( m_core, &PartitionCoreModule::deviceReverted, this, [ this ] { rebuild(); } );
+ 
++    findWindows();
+     rebuild();
+ }
+ 
+@@ -619,14 +513,32 @@
+ void
+ DiskEditorPage::onRevertClicked()
+ {
+-    if ( Device* d = device() )
+-    {
+-        m_core->revertDevice( d );
+-    }
++    m_core->revertAllDevices();
+     m_selectedFirst = -1;
+     rebuild();
+ }
+ 
++/// Whether the disk @p p is on, shown or not, has an MBR partition table
++static bool
++isOnMbr( const Partition* p )
++{
++    const PartitionNode* node = p->parent();
++    while ( node && !node->isRoot() )
++    {
++        node = node->parent();
++    }
++    const auto* table = dynamic_cast< const PartitionTable* >( node );
++    return table && table->type() == PartitionTable::msdos;
++}
++
++/// UEFI starts from FAT only. System Reserved looks the same otherwise, and is NTFS.
++static bool
++canHoldEfiFiles( const Partition* p )
++{
++    const auto type = p->fileSystem().type();
++    return type == FileSystem::Fat32 || type == FileSystem::Fat16 || type == FileSystem::Fat12;
++}
++
+ /// The role a partition has: set by this page, or worked out for one it never touched.
+ QString
+ DiskEditorPage::roleOf( Partition* p ) const
+@@ -647,18 +559,21 @@
+     {
+         return set.toString();
+     }
+-    if ( p->activeFlags().testFlag( PartitionTable::Flag::BiosGrub ) )
++    if ( PartitionInfo::flags( p ).testFlag( PartitionTable::Flag::BiosGrub ) )
+     {
+         return QStringLiteral( "biosboot" );
+     }
+-    // The EFI system partition, whether this computer started in UEFI mode or not.
++    // The EFI system partition, whether this computer started in UEFI mode or
++    // not, and System Reserved. On an MBR disk the boot flag alone says little:
++    // C: or a Linux system can have it.
+     if ( !isPartitionNew( p )
+-         && ( PartUtils::isEfiBootable( p ) || p->activeFlags().testFlag( PartitionTable::Flag::Boot )
++         && ( ( !isOnMbr( p ) && PartUtils::isEfiBootable( p ) )
++              || ( p->activeFlags().testFlag( PartitionTable::Flag::Boot ) && p->capacity() < USABLE_LEAST )
+               || p->label() == QStringLiteral( "EFI" ) ) )
+     {
+         return QStringLiteral( "esp" );
+     }
+-    if ( !isPartitionNew( p ) && p->partitionPath() == m_windowsPath )
++    if ( !isPartitionNew( p ) && m_windows.contains( p->partitionPath() ) )
+     {
+         return QStringLiteral( "windows" );
+     }
+@@ -703,7 +618,7 @@
+     {
+         // One made here is for Wild OS alone; the one already on the disk
+         // is usually Windows', and Wild OS starts from it too.
+-        return isPartitionNew( p ) || m_windowsPath.isEmpty() ? tr( "EFI start-up files" )
++        return isPartitionNew( p ) || !m_windows.values().contains( p->devicePath() ) ? tr( "EFI start-up files" )
+                                                                : tr( "Windows start-up files" );
+     }
+     if ( role == "windows" )
+@@ -723,65 +638,125 @@
+     {
+         return tr( "Windows reserved" );
+     }
+-    if ( !p->label().isEmpty() )
++    // The name its owner gave the drive. Windows calls every one of its
++    // partitions "Basic data partition".
++    if ( !p->fileSystem().label().isEmpty() )
++    {
++        return p->fileSystem().label();
++    }
++    if ( !p->label().isEmpty() && p->label() != QStringLiteral( "Basic data partition" ) )
+     {
+         return p->label();
+     }
+-    if ( ntfs )
++    if ( ntfs || p->fileSystem().type() == FileSystem::BitLocker )
+     {
+         return tr( "Windows data" );
+     }
+     return tr( "Other partition (%1)" ).arg( fs );
+ }
+ 
+-void
+-DiskEditorPage::rebuild()
++QVector< Device* >
++DiskEditorPage::allDisks() const
+ {
+-    m_entries.clear();
+-    Device* d = device();
+-    if ( !d )
++    QVector< Device* > disks;
++    auto* model = m_core->deviceModel();
++    for ( int i = 0; i < model->rowCount(); ++i )
+     {
+-        return;
++        if ( Device* disk = model->deviceForIndex( model->index( i ) ) )
++        {
++            disks.append( disk );
++        }
+     }
+-    // A brand new disk has no partition table, so the page had no free space
+-    // to add a partition in. It gets GPT, as erasing the whole disk would
+-    // give it; on a BIOS computer the system role adds the bios_grub
+-    // partition GPT needs.
+-    if ( !d->partitionTable() )
++    return disks;
++}
++
++/// The disk the Wild OS system was put on, or nullptr
++Device*
++DiskEditorPage::systemDisk() const
++{
++    for ( Device* disk : allDisks() )
+     {
+-        m_core->createPartitionTable( d, PartitionTable::gpt );
++        for ( auto it = PartitionIterator::begin( disk ); it != PartitionIterator::end( disk ); ++it )
++        {
++            if ( PartitionInfo::mountPoint( *it ) == QStringLiteral( "/" ) )
++            {
++                return disk;
++            }
++        }
+     }
+-    m_rows->m_sectorSize = d->logicalSize();
++    return nullptr;
++}
+ 
+-    // Windows (C:) is the partition os-prober found Windows on, or else the
+-    // biggest NTFS partition of 20 GB or more (with UEFI, os-prober reports
+-    // Windows on the start-up partition instead).
+-    // Worked out on the disk as it was, so it still names Windows after it
+-    // is deleted here.
+-    m_windowsPath.clear();
+-    qint64 biggest = 0;
+-    Device* original = m_core->immutableDeviceCopy( d );
+-    for ( auto it = PartitionIterator::begin( original ); it != PartitionIterator::end( original ); ++it )
++/** @brief Finds Windows (C:) on every disk, as the disks were
++ *
++ * os-prober names it only when Windows starts from its own partition, so the
++ * Windows folder counts as well. A drive that can't be read, as with
++ * BitLocker, is taken for Windows when nothing else on its disk is.
++ */
++void
++DiskEditorPage::findWindows()
++{
++    for ( Device* disk : allDisks() )
+     {
+-        Partition* p = *it;
+-        for ( const auto& entry : m_core->osproberEntries() )
+-        {
+-            if ( entry.path == p->partitionPath() && entry.prettyName.contains( "Windows", Qt::CaseInsensitive ) )
++        Device* original = m_core->immutableDeviceCopy( disk );
++        QString unread;
++        bool found = false;
++        for ( auto it = PartitionIterator::begin( original ); original && it != PartitionIterator::end( original ); ++it )
++        {
++            Partition* p = *it;
++            const auto type = p->fileSystem().type();
++            if ( ( type != FileSystem::Ntfs && type != FileSystem::BitLocker ) || p->capacity() < 8 * GB )
+             {
+-                biggest = std::numeric_limits< qint64 >::max();
+-                m_windowsPath = p->partitionPath();
++                continue;
++            }
++            const auto holds = PartUtils::holdsWindows( p );
++            bool windows = holds == PartUtils::HoldsWindows::Yes;
++            for ( const auto& entry : m_core->osproberEntries() )
++            {
++                windows = windows
++                    || ( entry.path == p->partitionPath()
++                         && entry.prettyName.contains( "Windows", Qt::CaseInsensitive ) );
++            }
++            if ( windows )
++            {
++                found = true;
++                m_windows.insert( p->partitionPath(), p->devicePath() );
++            }
++            else if ( holds == PartUtils::HoldsWindows::Unknown && unread.isEmpty() && p->capacity() >= 20 * GB )
++            {
++                unread = p->partitionPath();
+             }
+         }
+-        if ( p->fileSystem().type() == FileSystem::Ntfs && p->capacity() >= 20 * GB && p->capacity() > biggest
+-             && !isPartitionNew( p ) )
++        if ( !found && !unread.isEmpty() )
+         {
+-            biggest = p->capacity();
+-            m_windowsPath = p->partitionPath();
++            m_windows.insert( unread, original->deviceNode() );
+         }
+     }
+-    m_subtitle->setText( tr( "%1, %2. Nothing changes until you press Install." )
+-                             .arg( friendlyDiskName( d ), gbText( d->capacity() ) ) );
++}
++
++void
++DiskEditorPage::rebuild()
++{
++    m_sizeSettled->stop();
++    m_entries.clear();
++    Device* d = device();
++    if ( !d )
++    {
++        return;
++    }
++    m_subtitle->setText( tr( "Choose what each part of the disk is for." ) );
+ 
++    // A brand new disk has no partition table. It is shown as free space, and
++    // gets a table once something is put on it: looking at it changes nothing.
++    if ( !d->partitionTable() )
++    {
++        Entry e;
++        e.last = d->capacity() / d->logicalSize() - 1;
++        e.colour = QColor( 255, 255, 255, 15 );
++        e.name = tr( "Free space" );
++        e.detail = gbText( d->capacity() );
++        m_entries.append( e );
++    }
+     for ( auto it = PartitionIterator::begin( d ); it != PartitionIterator::end( d ); ++it )
+     {
+         Partition* p = *it;
+@@ -790,6 +765,7 @@
+             continue;
+         }
+         Entry e;
++        e.parent = p->parent();
+         e.first = p->firstSector();
+         e.last = p->lastSector();
+         if ( isPartitionFreeSpace( p ) )
+@@ -799,6 +775,8 @@
+                 continue;  // Alignment slivers
+             }
+             e.colour = QColor( 255, 255, 255, 15 );
++            e.name = tr( "Free space" );
++            e.detail = gbText( p->capacity() );
+             m_entries.append( e );
+             continue;
+         }
+@@ -819,10 +797,12 @@
+         if ( e.role == "esp" )
+         {
+             e.detail = tr( "EFI system" );
++            e.kind = e.detail;
+         }
+         else if ( e.role == "biosboot" )
+         {
+             e.detail = tr( "for starting from GPT on BIOS computers" );
++            e.kind = e.detail;
+         }
+         else if ( e.role == "swap" )
+         {
+@@ -847,24 +827,37 @@
+             e.kind = fsName;
+             e.detail = encrypted ? tr( "%1, encrypted" ).arg( fsName ) : fsName;
+         }
++        // A part that stays says how full it is, which tells people more than
++        // its file system does.
++        const bool kept = !e.isNew && !PartitionInfo::format( p );
++        e.detail = tr( "%1, %2" ).arg(
++            gbText( p->capacity() ),
++            kept && e.role != "esp" && p->used() > 0 ? tr( "%1 used" ).arg( gbText( p->used() ) ) : e.detail );
+         m_entries.append( e );
+     }
+ 
+     bool selectedExists = false;
+     for ( const auto& e : m_entries )
+     {
+-        selectedExists = selectedExists || ( e.partition && e.first == m_selectedFirst );
++        selectedExists = selectedExists || e.first == m_selectedFirst;
+     }
+     if ( !selectedExists )
+     {
++        // The biggest free space is where most people start.
+         m_selectedFirst = -1;
++        qint64 biggestFree = 0;
+         for ( const auto& e : m_entries )
+         {
+-            if ( e.partition && m_selectedFirst < 0 )
++            if ( !e.partition && e.last - e.first > biggestFree )
+             {
++                biggestFree = e.last - e.first;
+                 m_selectedFirst = e.first;
+             }
+         }
++        if ( m_selectedFirst < 0 && !m_entries.isEmpty() )
++        {
++            m_selectedFirst = m_entries.first().first;
++        }
+     }
+ 
+     // Wild OS starts from the EFI system partition of the disk it goes on:
+@@ -877,23 +870,10 @@
+     {
+         const QString espMount
+             = Calamares::JobQueue::instance()->globalStorage()->value( "efiSystemPartition" ).toString();
+-        auto* model = m_core->deviceModel();
+-        Device* systemDisk = d;
+-        for ( int i = 0; i < model->rowCount(); ++i )
++        Device* startsFrom = systemDisk() ? systemDisk() : d;
++        for ( Device* disk : allDisks() )
+         {
+-            Device* disk = model->deviceForIndex( model->index( i ) );
+-            for ( auto it = PartitionIterator::begin( disk ); it != PartitionIterator::end( disk ); ++it )
+-            {
+-                if ( PartitionInfo::mountPoint( *it ) == QStringLiteral( "/" ) )
+-                {
+-                    systemDisk = disk;
+-                }
+-            }
+-        }
+-        for ( int i = 0; i < model->rowCount(); ++i )
+-        {
+-            Device* disk = model->deviceForIndex( model->index( i ) );
+-            bool wanted = disk == systemDisk;
++            bool wanted = disk == startsFrom;
+             for ( auto it = PartitionIterator::begin( disk ); it != PartitionIterator::end( disk ); ++it )
+             {
+                 Partition* p = *it;
+@@ -901,7 +881,7 @@
+                 {
+                     continue;
+                 }
+-                if ( wanted && roleOf( p ) == QStringLiteral( "esp" ) )
++                if ( wanted && canHoldEfiFiles( p ) && roleOf( p ) == QStringLiteral( "esp" ) )
+                 {
+                     PartitionInfo::setMountPoint( p, espMount );
+                     wanted = false;
+@@ -915,20 +895,54 @@
+     }
+ 
+     m_map->setEntries( m_entries, m_selectedFirst );
+-    m_rows->setEntries( m_entries, m_selectedFirst );
+-    m_summary->setText( summaryText() );
++    rebuildRows();
+ 
+     bool hasSystem = false;
++    qint64 systemBytes = 0;
+     bool allRoles = true;
+     bool hasFree = false;
+     for ( const auto& e : m_entries )
+     {
+-        hasSystem = hasSystem || e.role == "system";
+-        allRoles = allRoles && ( !e.partition || !e.role.isEmpty() );
+         hasFree = hasFree || !e.partition;
+     }
++    // The install does what was set on every disk, not only the one shown.
++    for ( Device* disk : allDisks() )
++    {
++        for ( auto it = PartitionIterator::begin( disk ); it != PartitionIterator::end( disk ); ++it )
++        {
++            Partition* p = *it;
++            if ( isPartitionFreeSpace( p ) || p->roles().has( PartitionRole::Extended ) )
++            {
++                continue;
++            }
++            const QString role = roleOf( p );
++            hasSystem = hasSystem || role == "system";
++            systemBytes += role == "system" ? p->capacity() : 0;
++            allRoles = allRoles && !role.isEmpty();
++        }
++    }
+     m_add->setEnabled( hasFree );
+     const bool complete = hasSystem && allRoles;
++    QStringList erased;
++    const QString plan = summaryText( &erased );
++    if ( !hasSystem )
++    {
++        m_summary->setNote( WildNote::Careful, tr( "Pick one part of the disk for the Wild OS system." ) );
++    }
++    else if ( !allRoles )
++    {
++        m_summary->setNote( WildNote::Careful, tr( "Choose what the new partition is for." ) );
++    }
++    else if ( erased.isEmpty() && systemBytes < SYSTEM_WANTED )
++    {
++        m_summary->setNote( WildNote::Careful,
++                            tr( "Wild OS wants %1 for its system. This works, but it may fill up." )
++                                .arg( gbText( SYSTEM_WANTED ) ) );
++    }
++    else
++    {
++        m_summary->setNote( erased.isEmpty() ? WildNote::Fine : WildNote::Careful, plan );
++    }
+     if ( complete != m_complete )
+     {
+         m_complete = complete;
+@@ -937,23 +951,186 @@
+     showSelected();
+ }
+ 
++/// What a part of the disk can be used for, as the menu on its row.
++QComboBox*
++DiskEditorPage::makeRoleMenu( const Entry& e, QWidget* parent )
++{
++    auto* menu = new QComboBox( parent );
++    menu->setObjectName( "roleMenu" );
++    menu->setFocusPolicy( Qt::TabFocus );
++    menu->setAccessibleName( tr( "Use %1 for" ).arg( e.name ) );
++    Device* withSystem = systemDisk();
++    bool hasSystemElsewhere = withSystem && withSystem != device();
++    for ( const auto& other : m_entries )
++    {
++        hasSystemElsewhere = hasSystemElsewhere || ( other.role == "system" && other.first != e.first );
++    }
++    if ( e.partition && e.isNew && e.role.isEmpty() )
++    {
++        menu->addItem( tr( "Choose what it is for" ), QString() );
++    }
++    if ( !e.partition )
++    {
++        menu->addItem( tr( "Don't use" ), QStringLiteral( "free" ) );
++    }
++    else if ( !e.isNew )
++    {
++        menu->addItem( tr( "Keep as it is" ), QStringLiteral( "unused" ) );
++    }
++    menu->addItem( tr( "Wild OS system" ), QStringLiteral( "system" ) );
++    // Room for the system: what this part has, or could grow to.
++    const qint64 room = e.isNew ? maxSizeFor( e ) : ( e.last - e.first + 1 ) * device()->logicalSize();
++    if ( hasSystemElsewhere || room < SYSTEM_LEAST )
++    {
++        if ( auto* model = qobject_cast< QStandardItemModel* >( menu->model() ) )
++        {
++            model->item( menu->count() - 1 )->setEnabled( false );
++        }
++    }
++    menu->addItem( tr( "Your files (Home)" ), QStringLiteral( "home" ) );
++    menu->addItem( tr( "Swap" ), QStringLiteral( "swap" ) );
++    menu->addItem( tr( "Shared with Windows" ), QStringLiteral( "shared" ) );
++    if ( e.partition && e.isNew )
++    {
++        menu->addItem( tr( "Don't use" ), QStringLiteral( "unused" ) );
++    }
++    menu->setCurrentIndex( qMax( 0, menu->findData( e.partition ? e.role : QStringLiteral( "free" ) ) ) );
++    const qint64 first = e.first;
++    const bool free = !e.partition;
++    connect( menu,
++             &QComboBox::activated,
++             this,
++             [ this, menu, first, free ]( int index )
++             {
++                 const QString role = menu->itemData( index ).toString();
++                 // The rows are made again, this menu among them, so that
++                 // waits until it is done with the click or the key.
++                 QTimer::singleShot( 0,
++                                     this,
++                                     [ this, first, free, role ]
++                                     {
++                                         m_selectedFirst = first;
++                                         m_focusRow = true;
++                                         if ( free && role != "free" )
++                                         {
++                                             const qint64 made = addPartition();
++                                             if ( made >= 0 )
++                                             {
++                                                 m_selectedFirst = made;
++                                                 apply( role, -1, true, true );
++                                             }
++                                         }
++                                         else if ( !free && !role.isEmpty() && role != roleOf( nullptr ) )
++                                         {
++                                             apply( role, -1, m_encrypt->isChecked(), m_erase->isChecked() );
++                                         }
++                                         m_focusRow = false;
++                                     } );
++             } );
++    return menu;
++}
++
++/// The list, made again from m_entries.
++void
++DiskEditorPage::rebuildRows()
++{
++    // Where the keyboard was: a change takes the row it was made on with it.
++    bool hadFocus = m_focusRow;
++    for ( auto* row : m_rowOf )
++    {
++        hadFocus = hadFocus || row->hasFocus() || ( row->focusWidget() && row->focusWidget()->hasFocus() );
++        // All of them before any is hidden: hiding one hands the keyboard to
++        // the next, which would pick itself.
++        row->disconnect( this );
++    }
++    for ( auto* row : m_rowOf )
++    {
++        m_rows->removeWidget( row );
++        row->hide();
++        row->deleteLater();
++    }
++    m_rowOf.clear();
++    m_rows->removeWidget( m_options );
++    for ( const auto& e : m_entries )
++    {
++        auto* row = new PartitionRow( e.first, m_scroll->widget() );
++        row->setProperty( "firstRow", m_rowOf.isEmpty() );
++        auto* layout = new QHBoxLayout( row );
++        layout->setContentsMargins( 16, 7, 16, 7 );
++        layout->setSpacing( 14 );
++        auto* dot = new QLabel( row );
++        dot->setFixedSize( 10, 10 );
++        dot->setStyleSheet( QStringLiteral( "border-radius: 3px; background-color: rgba(%1, %2, %3, %4);" )
++                                .arg( e.colour.red() )
++                                .arg( e.colour.green() )
++                                .arg( e.colour.blue() )
++                                .arg( e.colour.alpha() ) );
++        layout->addWidget( dot );
++        auto* texts = new QVBoxLayout;
++        texts->setSpacing( 1 );
++        auto* name = makeLabel( "rowName", row );
++        name->setText( inReadingOrder( e.name ) );
++        name->setWordWrap( true );
++        auto* detail = makeLabel( "rowDetail", row );
++        detail->setText( inReadingOrder( e.detail ) );
++        detail->setWordWrap( true );
++        texts->addWidget( name );
++        texts->addWidget( detail );
++        layout->addLayout( texts, 1 );
++        const bool fixed
++            = e.role == "esp" || e.role == "boot" || e.role == "biosboot" || e.role == "windows"
++            || ( e.partition && !e.isNew && e.role == "unused" && e.partition->capacity() < USABLE_LEAST );
++        if ( fixed )
++        {
++            auto* tag = makeLabel( "rowTag", row );
++            tag->setText( e.isNew ? tr( "New" ) : tr( "Keep as it is" ) );
++            layout->addWidget( tag );
++            row->setFocusPolicy( Qt::TabFocus );
++            row->setAccessibleName( e.name + QStringLiteral( ", " ) + e.detail + QStringLiteral( ", " ) + tag->text() );
++        }
++        else
++        {
++            auto* menu = makeRoleMenu( e, row );
++            menu->installEventFilter( row );
++            menu->setAccessibleDescription( e.detail );
++            layout->addWidget( menu );
++        }
++        connect( row, &PartitionRow::picked, this, &DiskEditorPage::select );
++        m_rows->insertWidget( m_rows->count() - 1, row );
++        m_rowOf.insert( e.first, row );
++        if ( hadFocus && e.first == m_selectedFirst )
++        {
++            auto* menu = row->findChild< QComboBox* >();
++            QTimer::singleShot( 0, menu ? static_cast< QWidget* >( menu ) : row, [ w = menu ? static_cast< QWidget* >( menu ) : row ] {
++                w->setFocus( Qt::TabFocusReason );
++            } );
++        }
++    }
++}
++
+ void
+ DiskEditorPage::select( qint64 firstSector )
+ {
++    if ( firstSector == m_selectedFirst )
++    {
++        return;
++    }
++    m_sizeSettled->stop();
+     m_selectedFirst = firstSector;
+     m_map->setEntries( m_entries, m_selectedFirst );
+-    m_rows->setEntries( m_entries, m_selectedFirst );
+     showSelected();
+ }
+ 
+ qint64
+ DiskEditorPage::maxSizeFor( const Entry& e ) const
+ {
+-    // A new partition can grow into the free space right after it.
++    // A new partition can grow into the free space right after it, but not
++    // over the edge of the extended partition it is in, or into one.
+     qint64 last = e.last;
+     for ( int i = 0; i + 1 < m_entries.count(); ++i )
+     {
+-        if ( m_entries[ i ].first == e.first && !m_entries[ i + 1 ].partition )
++        if ( m_entries[ i ].first == e.first && !m_entries[ i + 1 ].partition
++             && m_entries[ i + 1 ].parent == e.parent )
+         {
+             last = m_entries[ i + 1 ].last;
+         }
+@@ -975,19 +1152,27 @@
+     }
+     const bool any = sel != nullptr;
+     m_delete->setEnabled( any && sel->role != "esp" && sel->role != "boot" && sel->role != "biosboot" );
+-    m_panelTitle->setText( any ? sel->name : tr( "No partition picked" ) );
+-    if ( !any )
++    for ( auto it = m_rowOf.cbegin(); it != m_rowOf.cend(); ++it )
+     {
+-        m_panelNote->setText( tr( "Pick a partition in the list or on the map, or add one in free space." ) );
+-        m_panelNote->show();
+-        for ( auto* w : { m_roleBox, m_sizeBox, m_encryptRow, m_eraseRow } )
+-        {
+-            w->hide();
+-        }
+-        m_path->clear();
++        it.value()->setProperty( "picked", it.key() == m_selectedFirst );
++        it.value()->style()->unpolish( it.value() );
++        it.value()->style()->polish( it.value() );
++    }
++    m_rows->removeWidget( m_options );
++    auto* row = m_rowOf.value( m_selectedFirst );
++    if ( !any || !row )
++    {
++        m_options->hide();
+         m_updating = false;
+         return;
+     }
++    m_rows->insertWidget( m_rows->indexOf( row ) + 1, m_options );
++    setTabOrder( row->findChild< QComboBox* >() ? static_cast< QWidget* >( row->findChild< QComboBox* >() ) : row,
++                 m_size );
++    setTabOrder( m_size, m_sizeField );
++    setTabOrder( m_sizeField, m_encrypt );
++    setTabOrder( m_encrypt, m_erase );
++    m_options->show();
+     Partition* p = sel->partition;
+     const bool fixed
+         = sel->role == "esp" || sel->role == "boot" || sel->role == "biosboot" || sel->role == "windows";
+@@ -1010,23 +1195,11 @@
+     else if ( sel->role == "windows" )
+     {
+         m_panelNote->setText( tr( "Windows and its files. To make room beside it, go back and choose "
+-                                  "Install alongside Windows, or delete it here to erase it." ) );
++                                  "Keep Windows and add Wild OS, or delete it here to erase it." ) );
+     }
+     else if ( sel->role.isEmpty() )
+     {
+-        m_panelNote->setText( tr( "Choose what this partition is for." ) );
+-    }
+-
+-    m_roleBox->setVisible( !fixed );
+-    bool hasSystemElsewhere = false;
+-    for ( const auto& e : m_entries )
+-    {
+-        hasSystemElsewhere = hasSystemElsewhere || ( e.role == "system" && e.first != sel->first );
+-    }
+-    for ( int i = 0; i < m_roleButtons.count(); ++i )
+-    {
+-        m_roleButtons[ i ]->setChecked( pickableRoles[ i ] == sel->role );
+-        m_roleButtons[ i ]->setEnabled( !( pickableRoles[ i ] == "system" && hasSystemElsewhere ) );
++        m_panelNote->setText( tr( "Choose what the new partition is for." ) );
+     }
+ 
+     const bool isNew = sel->isNew;
+@@ -1035,7 +1208,8 @@
+     m_size->setEnabled( isNew );
+     m_sizeField->setEnabled( isNew );
+     const qint64 maxBytes = isNew ? maxSizeFor( *sel ) : sizeBytes;
+-    m_size->setRange( 1, int( qMax< qint64 >( 1, maxBytes / GB ) ) );
++    const int leastGB = sel->role == "system" ? int( SYSTEM_LEAST / GB ) : 1;
++    m_size->setRange( leastGB, int( qMax< qint64 >( leastGB, maxBytes / GB ) ) );
+     m_size->setValue( int( qMax< qint64 >( 1, qRound64( sizeBytes / 1e9 ) ) ) );
+     m_sizeField->setText( gbText( sizeBytes ) );
+ 
+@@ -1060,6 +1234,16 @@
+     }
+     m_path->setText( path );
+     m_updating = false;
++    // Once the row and its options have their places.
++    m_scroll->widget()->layout()->activate();
++    QTimer::singleShot( 0, row, [ this, row ] {
++        if ( QApplication::activePopupWidget() )
++        {
++            return;  // An open menu would be left behind
++        }
++        m_scroll->ensureWidgetVisible( m_options, 0, 0 );
++        m_scroll->ensureWidgetVisible( row, 0, 0 );
++    } );
+ }
+ 
+ /** @brief Give the selected partition a role, size and encryption
+@@ -1086,6 +1270,11 @@
+     {
+         return;
+     }
++    // The page offers none of these; whatever called, they stay as they are.
++    if ( oldRole == "esp" || oldRole == "boot" || oldRole == "biosboot" || oldRole == "windows" )
++    {
++        return;
++    }
+     const bool mbr = d->partitionTable() && d->partitionTable()->type() == PartitionTable::msdos;
+     const bool gptOnBios = !PartUtils::isEfiSystem() && d->partitionTable()
+         && d->partitionTable()->type() == PartitionTable::gpt;
+@@ -1105,6 +1294,10 @@
+     {
+         erase = true;
+     }
++    if ( !isNew && role == "unused" )
++    {
++        erase = false;  // Kept as it is
++    }
+     if ( role != oldRole && ( role == "system" || role == "home" || role == "swap" ) && oldRole != "system"
+          && oldRole != "home" && oldRole != "swap" )
+     {
+@@ -1126,6 +1319,28 @@
+         return;
+     }
+ 
++    bool needBoot = role == "system";
++    for ( const auto& e : m_entries )
++    {
++        needBoot = needBoot && e.role != "boot";
++    }
++    // A UEFI computer starts from an EFI system partition. Windows disks
++    // have one already; a new or spare disk does not, so the system role
++    // makes it, as erasing the whole disk would.
++    bool needEsp = needBoot && PartUtils::isEfiSystem();
++    for ( const auto& e : m_entries )
++    {
++        needEsp = needEsp && !( e.role == "esp" && canHoldEfiFiles( e.partition ) );
++    }
++    // On an MBR disk the primary partitions made here must fit in its four,
++    // with this one's own place among them. A logical one (inside an extended
++    // partition) has no limit.
++    if ( needBoot && mbr && p->roles().has( PartitionRole::Primary ) && primaryCount( d ) + ( needEsp ? 2 : 1 ) > 4 )
++    {
++        noRoomForPrimary();
++        return;
++    }
++
+     // Leaving the system role behind takes its start-up partition with it.
+     if ( oldRole == "system" && role != "system" )
+     {
+@@ -1151,7 +1366,8 @@
+             }
+         }
+         const qint64 maxBytes = sel ? maxSizeFor( *sel ) : p->capacity();
+-        const qint64 bytes = qBound< qint64 >( GB, sizeBytes, maxBytes );
++        const qint64 least = qMin( role == "system" ? SYSTEM_LEAST : GB, maxBytes );
++        const qint64 bytes = qBound( least, sizeBytes, maxBytes );
+         last = first + bytes / d->logicalSize() - 1;
+     }
+     PartitionNode* parent = p->parent();
+@@ -1159,33 +1375,11 @@
+                                                                            : PartitionRole::Primary );
+     m_core->deletePartition( d, p );
+ 
+-    bool needBoot = role == "system";
+-    for ( const auto& e : m_entries )
+-    {
+-        needBoot = needBoot && e.role != "boot";
+-    }
+-    // A UEFI computer starts from an EFI system partition. Windows disks
+-    // have one already; a new or spare disk does not, so the system role
+-    // makes it, as erasing the whole disk would.
+-    bool needEsp = needBoot && PartUtils::isEfiSystem();
+-    for ( const auto& e : m_entries )
+-    {
+-        needEsp = needEsp && e.role != "esp";
+-    }
+-    // On an MBR disk a primary partition here and one for /boot must fit in
+-    // its four. A logical one (inside an extended partition) has no limit.
+-    if ( needBoot && mbr && !partRole.has( PartitionRole::Logical ) && primaryCount( d ) + ( needEsp ? 2 : 1 ) > 4 )
+-    {
+-        rebuild();
+-        m_summary->setText( tr( "<b>No room for a start-up partition.</b> This disk already has four main "
+-                                "partitions. Delete one, or use a partition inside its extended partition." ) );
+-        return;
+-    }
+     const qint64 align = qMax< qint64 >( 1, 1024 * 1024 / d->logicalSize() );
+     bool needBiosBoot = needBoot && gptOnBios;
+     for ( auto it = PartitionIterator::begin( d ); it != PartitionIterator::end( d ); ++it )
+     {
+-        needBiosBoot = needBiosBoot && !( *it )->activeFlags().testFlag( PartitionTable::Flag::BiosGrub );
++        needBiosBoot = needBiosBoot && !PartitionInfo::flags( *it ).testFlag( PartitionTable::Flag::BiosGrub );
+     }
+     if ( needBiosBoot )
+     {
+@@ -1219,7 +1413,7 @@
+         PartitionInfo::setMountPoint( esp, gs->value( "efiSystemPartition" ).toString() );
+         esp->setProperty( "wildosRole", QStringLiteral( "esp" ) );
+         m_core->createPartition( d, esp, KPM_PARTITION_FLAG_ESP );
+-        first = espLast + 1;
++        first = espLast + 1 + ( partRole.has( PartitionRole::Logical ) ? align : 0 );
+     }
+     if ( needBoot && ( last - first + 1 ) * d->logicalSize() > BOOT_SIZE + 20 * GB )
+     {
+@@ -1269,6 +1463,15 @@
+     rebuild();
+ }
+ 
++void
++DiskEditorPage::noRoomForPrimary()
++{
++    rebuild();
++    m_summary->setNote( WildNote::Careful,
++                        tr( "<b>No room for a start-up partition.</b> This disk already has four main "
++                            "partitions. Delete one, or use a partition inside its extended partition." ) );
++}
++
+ int
+ DiskEditorPage::primaryCount( Device* d ) const
+ {
+@@ -1283,10 +1486,21 @@
+     return count;
+ }
+ 
+-void
++/// Returns the first sector of the new partition, or -1 when none was made
++qint64
+ DiskEditorPage::addPartition()
+ {
+     Device* d = device();
++    if ( !d )
++    {
++        return -1;
++    }
++    // GPT, as erasing the whole disk would give it; on a BIOS computer the
++    // system role adds the bios_grub partition GPT needs.
++    if ( !d->partitionTable() )
++    {
++        m_core->createPartitionTable( d, PartitionTable::gpt );
++    }
+     Partition* free = nullptr;
+     for ( auto it = PartitionIterator::begin( d ); it != PartitionIterator::end( d ); ++it )
+     {
+@@ -1295,21 +1509,37 @@
+             free = *it;
+         }
+     }
++    // The picked free space, or else the biggest.
++    for ( auto it = PartitionIterator::begin( d ); it != PartitionIterator::end( d ); ++it )
++    {
++        if ( isPartitionFreeSpace( *it ) && ( *it )->firstSector() == m_selectedFirst )
++        {
++            free = *it;
++        }
++    }
+     if ( !free )
+     {
+-        return;
++        return -1;
++    }
++    const bool logical = free->parent() && free->parent() != d->partitionTable();
++    if ( !logical && d->partitionTable()->type() == PartitionTable::msdos && primaryCount( d ) >= 4 )
++    {
++        noRoomForPrimary();
++        return -1;
+     }
+     // Start and end on whole mebibytes, as partitioning tools do.
+     const qint64 align = qMax< qint64 >( 1, 1024 * 1024 / d->logicalSize() );
+-    const qint64 first = ( ( free->firstSector() + align - 1 ) / align ) * align;
++    // A logical partition has its boot record in front of it.
++    const qint64 from = free->firstSector() + ( logical ? align : 0 );
++    const qint64 first = ( ( from + align - 1 ) / align ) * align;
+     const qint64 last = ( ( free->lastSector() + 1 ) / align ) * align - 1;
+     if ( last <= first )
+     {
+-        return;
++        return -1;
+     }
+     Partition* made = KPMHelpers::createNewPartition( free->parent(),
+                                                       *d,
+-                                                      PartitionRole( PartitionRole::Primary ),
++                                                      PartitionRole( logical ? PartitionRole::Logical : PartitionRole::Primary ),
+                                                       FileSystem::Unformatted,
+                                                       QString(),
+                                                       first,
+@@ -1318,8 +1548,10 @@
+     PartitionInfo::setFormat( made, false );
+     made->setProperty( "wildosRole", QString() );
+     m_core->createPartition( d, made );
+-    m_selectedFirst = made->firstSector();
++    const qint64 at = made->firstSector();
++    m_selectedFirst = at;
+     rebuild();
++    return at;
+ }
+ 
+ void
+@@ -1352,12 +1584,42 @@
+ QString
+ DiskEditorPage::summaryText( QStringList* erasedOut ) const
+ {
+-    Device* d = device();
+-    Device* before = d ? m_core->immutableDeviceCopy( d ) : nullptr;
+     QStringList erased;
+     bool windowsKept = false;
+-    if ( before )
++    bool windowsErased = false;
++    int created = 0;
++    for ( Device* disk : allDisks() )
+     {
++        // Another disk's parts say which disk they are on.
++        const auto named = [ & ]( const QString& name )
++        { return disk == device() ? name : name + QStringLiteral( " (" ) + friendlyDiskName( disk ) + QStringLiteral( ")" ); };
++        QVector< qint64 > kept;
++        for ( auto it = PartitionIterator::begin( disk ); it != PartitionIterator::end( disk ); ++it )
++        {
++            Partition* p = *it;
++            if ( isPartitionFreeSpace( p ) || p->roles().has( PartitionRole::Extended ) )
++            {
++                continue;
++            }
++            if ( isPartitionNew( p ) )
++            {
++                ++created;
++            }
++            else if ( !PartitionInfo::format( p ) )
++            {
++                kept.append( p->firstSector() );
++            }
++        }
++        Device* before = m_core->immutableDeviceCopy( disk );
++        if ( !before )
++        {
++            continue;
++        }
++        if ( !before->partitionTable() && disk->partitionTable() )
++        {
++            // It may hold something this page can't read.
++            erased << friendlyDiskName( disk );
++        }
+         for ( auto it = PartitionIterator::begin( before ); it != PartitionIterator::end( before ); ++it )
+         {
+             Partition* old = *it;
+@@ -1365,21 +1627,15 @@
+             {
+                 continue;
+             }
+-            bool kept = false;
+-            for ( const auto& e : m_entries )
+-            {
+-                kept = kept
+-                    || ( e.partition && !e.isNew && e.first == old->firstSector()
+-                         && !PartitionInfo::format( e.partition ) );
+-            }
+             const QString role = roleOf( old );
+-            if ( !kept )
++            const bool stays = kept.contains( old->firstSector() );
++            if ( !stays )
+             {
+-                erased << nameOf( old, role );
++                erased << named( nameOf( old, role ) );
+             }
+-            else if ( role == QStringLiteral( "windows" ) )
++            if ( role == QStringLiteral( "windows" ) )
+             {
+-                windowsKept = true;
++                ( stays ? windowsKept : windowsErased ) = true;
+             }
+         }
+     }
+@@ -1387,24 +1643,25 @@
+     {
+         *erasedOut = erased;
+     }
+-    int created = 0;
+-    for ( const auto& e : m_entries )
++    QStringList text;
++    if ( windowsKept && !windowsErased )
+     {
+-        created += ( e.partition && e.isNew ) ? 1 : 0;
++        text << tr( "Windows and its files stay as they are." );
+     }
+-    QString text = erased.isEmpty()
+-        ? tr( "<b>Will erase: nothing.</b>" )
+-        : tr( "<b>Will erase: %1.</b>" ).arg( erased.join( QStringLiteral( ", " ) ).toHtmlEscaped() );
+-    if ( created > 0 )
++    if ( erased.isEmpty() )
+     {
+-        text += QStringLiteral( " " )
+-            + tr( "Will create %n new partition(s).", "", int( created ) );
++        text << ( created > 0 ? tr( "Will erase nothing, and create %n new partition(s).", "", created )
++                              : tr( "Will erase nothing." ) );
+     }
+-    if ( windowsKept )
++    else
+     {
+-        text += QStringLiteral( " " ) + tr( "Windows and its files stay as they are." );
++        text << tr( "<b>Will erase: %1.</b>" ).arg( erased.join( QStringLiteral( ", " ) ).toHtmlEscaped() );
++        if ( created > 0 )
++        {
++            text << tr( "Will create %n new partition(s).", "", created );
++        }
+     }
+-    return text;
++    return text.join( QStringLiteral( " " ) );
+ }
+ 
+ bool
+@@ -1416,7 +1673,13 @@
+ void
+ DiskEditorPage::onLeave()
+ {
+-    Device* d = device();
++    if ( m_sizeSettled->isActive() )
++    {
++        // Moved with the keyboard a moment ago: it must not count later.
++        m_sizeSettled->stop();
++        apply( roleOf( nullptr ), qint64( m_size->value() ) * GB, m_encrypt->isChecked(), m_erase->isChecked() );
++    }
++    Device* d = systemDisk() ? systemDisk() : device();
+     if ( !d )
+     {
+         return;
+@@ -1432,11 +1695,15 @@
+     plan.insert( "diskSize", d->capacity() );
+     qint64 wildos = 0;
+     QStringList erased;
+-    for ( const auto& e : m_entries )
++    for ( Device* disk : allDisks() )
+     {
+-        if ( e.role == "system" || e.role == "home" || e.role == "swap" || e.role == "boot" )
++        for ( auto it = PartitionIterator::begin( disk ); it != PartitionIterator::end( disk ); ++it )
+         {
+-            wildos += ( e.last - e.first + 1 ) * d->logicalSize();
++            const QString role = isPartitionFreeSpace( *it ) ? QString() : roleOf( *it );
++            if ( role == "system" || role == "home" || role == "swap" || role == "boot" )
++            {
++                wildos += ( *it )->capacity();
++            }
+         }
+     }
+     plan.insert( "wildosSize", wildos );
+--- a/src/modules/partition/gui/DiskEditorPage.h
++++ b/src/modules/partition/gui/DiskEditorPage.h
+@@ -16,6 +16,7 @@
+ class Config;
+ class Device;
+ class Partition;
++class PartitionNode;
+ class PartitionCoreModule;
+ class QComboBox;
+ class QCheckBox;
+@@ -24,18 +25,22 @@
+ class QPushButton;
+ class QSlider;
+ class DiskMapView;
+-class PartitionRowsView;
++class PartitionRow;
++class QScrollArea;
++class QTimer;
++class QVBoxLayout;
++class WildNote;
+ 
+-/** @brief The "Something else" page in plain language
++/** @brief The "Set up disks yourself" page in plain language
+  *
+- * A colour-coded map of the disk and a list of its partitions, each with
+- * a role people understand (Wild OS system, Your files, Swap, Shared with
+- * Windows, Don't use) instead of mount points and file systems. The panel
+- * at the side changes the selected partition: its role, its size (new
+- * partitions), encryption and whether it is erased. Encrypted partitions get
+- * the disk password from the Encryption page (see EncryptWidget). A summary
+- * says what will be erased and created. Continue needs a Wild OS system
+- * partition and a role for every new partition.
++ * A map of the disk and a list of its parts, each with a menu of jobs people
++ * understand (Wild OS system, Your files, Swap, Shared with Windows, or keep
++ * it as it is) instead of mount points and file systems. Free space has the
++ * same menu, and picking a job makes a partition there. Under the picked row
++ * are its size (new partitions), encryption and whether it is erased.
++ * Encrypted partitions get the disk password from the Encryption page (see
++ * EncryptWidget). A note says what will be erased and created. Continue needs
++ * a Wild OS system partition and a role for every new partition.
+  *
+  * It replaces PartitionPage for the manual choice, with the same calls.
+  */
+@@ -57,6 +62,7 @@
+     struct Entry
+     {
+         Partition* partition = nullptr;  ///< nullptr for free space
++        const PartitionNode* parent = nullptr;  ///< The disk, or the extended partition it is in
+         qint64 first = 0;
+         qint64 last = 0;
+         QString name;
+@@ -72,11 +78,17 @@
+ 
+ private:
+     Device* device() const;
++    QVector< Device* > allDisks() const;
++    Device* systemDisk() const;
++    void findWindows();
+     void rebuild();
+     void select( qint64 firstSector );
+     void showSelected();
++    void rebuildRows();
++    QComboBox* makeRoleMenu( const Entry& e, QWidget* parent );
+     void apply( const QString& role, qint64 sizeBytes, bool encrypt, bool erase );
+-    void addPartition();
++    qint64 addPartition();
++    void noRoomForPrimary();
+     void deleteSelected();
+     QString roleOf( Partition* p ) const;
+     int primaryCount( Device* d ) const;
+@@ -88,21 +100,23 @@
+     const Config& m_config;
+     QVector< Entry > m_entries;
+     qint64 m_selectedFirst = -1;
+-    QString m_windowsPath;
++    QMap< QString, QString > m_windows;  ///< Partitions with Windows on them, and their disks
+     bool m_complete = false;
+ 
+     QComboBox* m_disks;
+     QLabel* m_subtitle;
+     DiskMapView* m_map;
+-    PartitionRowsView* m_rows;
++    QScrollArea* m_scroll;
++    QVBoxLayout* m_rows;
++    QMap< qint64, PartitionRow* > m_rowOf;  ///< By first sector
++    QWidget* m_options;
++    bool m_focusRow = false;
+     QPushButton* m_add;
+     QPushButton* m_delete;
+-    QLabel* m_panelTitle;
+     QLabel* m_panelNote;
+-    QWidget* m_roleBox;
+-    QList< QPushButton* > m_roleButtons;
+     QWidget* m_sizeBox;
+     QSlider* m_size;
++    QTimer* m_sizeSettled = nullptr;
+     QLineEdit* m_sizeField;
+     QWidget* m_encryptRow;
+     QCheckBox* m_encrypt;
+@@ -110,7 +124,7 @@
+     QCheckBox* m_erase;
+     QLabel* m_eraseDetail;
+     QLabel* m_path;
+-    QLabel* m_summary;
++    WildNote* m_summary;
+     bool m_updating = false;
+ };
+ 
+--- a/src/modules/partition/gui/PartitionSplitterWidget.cpp
++++ b/src/modules/partition/gui/PartitionSplitterWidget.cpp
+@@ -9,6 +9,8 @@
+ 
+ #include "PartitionSplitterWidget.h"
+ 
++#include "gui/WildWidgets.h"
++
+ #include "core/ColorUtils.h"
+ #include "core/KPMHelpers.h"
+ 
+@@ -21,6 +23,8 @@
+ #include <kpmcore/core/device.h>
+ #include <kpmcore/core/partition.h>
+ 
++#include <QAccessible>
++#include <QAccessibleWidget>
+ #include <QApplication>
+ #include <QKeyEvent>
+ #include <QMouseEvent>
+@@ -303,18 +307,23 @@
+     return m_itemToResizeNext.size;
+ }
+ 
++static QAccessibleInterface* splitterAccessible( const QString&, QObject* object );
++
+ void
+ PartitionSplitterWidget::setFocusLabels( const QString& left, const QString& right )
+ {
++    static const bool accessible = ( QAccessible::installFactory( splitterAccessible ), true );
++    Q_UNUSED( accessible )
+     m_focusLeft = left;
+     m_focusRight = right;
++    setAccessibleName( tr( "Space kept for %1" ).arg( left ) );
+     setFocusPolicy( left.isEmpty() ? Qt::NoFocus : Qt::TabFocus );
+     updateGeometry();
+     update();
+ }
+ 
+-static constexpr int FOCUSED_HEIGHT = 44;
+-static constexpr int FOCUSED_GAP = 6;
++static constexpr int FOCUSED_HEIGHT = WILD_BAR_HEIGHT;
++static constexpr int FOCUSED_GAP = WILD_BAR_GAP;
+ 
+ static QString
+ decimalGB( qint64 bytes )
+@@ -327,13 +336,17 @@
+ {
+     const qint64 total = m_itemToResize.size + m_itemToResizeNext.size;
+     const qreal x = total > 0 ? width() * qreal( m_itemToResize.size ) / total : 0;
+-    return QRectF( x - 7, 8, 20, FOCUSED_HEIGHT - 16 );
++    return QRectF( qBound< qreal >( 4, x + FOCUSED_GAP / 2.0 - 4, width() - 12 ), 8, 8, FOCUSED_HEIGHT - 16 );
+ }
+ 
+ void
+ PartitionSplitterWidget::setFocusedSplit( qint64 leftSize )
+ {
+     const qint64 total = m_itemToResize.size + m_itemToResizeNext.size;
++    if ( m_itemMinSize > qMin( m_itemMaxSize, total ) )
++    {
++        return;  // No size suits both
++    }
+     leftSize = qBound( m_itemMinSize, leftSize, qMin( m_itemMaxSize, total ) );
+     if ( leftSize == m_itemToResize.size )
+     {
+@@ -358,36 +371,71 @@
+                     } );
+     update();
+     Q_EMIT partitionResized( m_itemToResize.itemPath, m_itemToResize.size, m_itemToResizeNext.size );
++    QAccessibleValueChangeEvent changed( this, int( qRound64( m_itemToResize.size / 1e9 ) ) );
++    QAccessible::updateAccessibility( &changed );
++}
++
++/// The focused bar is a slider to a screen reader: how much the other system keeps, in GB.
++class SplitterAccessible : public QAccessibleWidget, public QAccessibleValueInterface
++{
++public:
++    explicit SplitterAccessible( PartitionSplitterWidget* w )
++        : QAccessibleWidget( w, QAccessible::Slider )
++        , m_bar( w )
++    {
++    }
++    void* interface_cast( QAccessible::InterfaceType t ) override
++    {
++        return t == QAccessible::ValueInterface ? static_cast< QAccessibleValueInterface* >( this )
++                                                : QAccessibleWidget::interface_cast( t );
++    }
++    QVariant currentValue() const override { return gb( m_bar->splitPartitionSize() ); }
++    void setCurrentValue( const QVariant& value ) override { m_bar->setFocusedSplit( qint64( value.toDouble() * 1e9 ) ); }
++    QVariant maximumValue() const override { return gb( m_bar->largestSplit() ); }
++    QVariant minimumValue() const override { return gb( m_bar->smallestSplit() ); }
++    QVariant minimumStepSize() const override { return 1; }
++    QString text( QAccessible::Text t ) const override
++    {
++        return t == QAccessible::Value ? decimalGB( m_bar->splitPartitionSize() ) : QAccessibleWidget::text( t );
++    }
++
++private:
++    static int gb( qint64 bytes ) { return int( qRound64( bytes / 1e9 ) ); }
++    PartitionSplitterWidget* m_bar;
++};
++
++static QAccessibleInterface*
++splitterAccessible( const QString&, QObject* object )
++{
++    auto* bar = qobject_cast< PartitionSplitterWidget* >( object );
++    return bar ? new SplitterAccessible( bar ) : nullptr;
+ }
+ 
+ void
+ PartitionSplitterWidget::paintFocused( QPainter* painter )
+ {
+-    const QRectF bar( 0, 0, width(), FOCUSED_HEIGHT );
+     const QRectF handle = focusedHandle();
+-    const qreal split = handle.left() + 7;
++    const qint64 total = m_itemToResize.size + m_itemToResizeNext.size;
++    const qreal split = total > 0 ? width() * qreal( m_itemToResize.size ) / total : 0;
+ 
+-    QPainterPath outline;
+-    outline.addRoundedRect( bar, 10, 10 );
+-    painter->setClipPath( outline );
+-    painter->fillRect( QRectF( 0, 0, split, FOCUSED_HEIGHT ), QColor( 255, 255, 255, 36 ) );
+-    painter->fillRect( QRectF( split, 0, FOCUSED_GAP, FOCUSED_HEIGHT ), QColor( 0x1a, 0x1c, 0x20 ) );
+-    painter->fillRect( QRectF( split + FOCUSED_GAP, 0, width() - split - FOCUSED_GAP, FOCUSED_HEIGHT ),
+-                       QColor( 0x8f, 0xb4, 0xff ) );
++    painter->fillPath( wildBarPart( QRectF( 0, 0, split, FOCUSED_HEIGHT ), true, false ), QColor( 255, 255, 255, 41 ) );
++    painter->fillPath(
++        wildBarPart( QRectF( split + FOCUSED_GAP, 0, width() - split - FOCUSED_GAP, FOCUSED_HEIGHT ), false, true ),
++        QColor( 0x8f, 0xb4, 0xff ) );
+ 
+     QFont nameFont = font();
+-    nameFont.setPixelSize( 12 );
+-    nameFont.setWeight( QFont::DemiBold );
++    nameFont.setPixelSize( 13 );
+     QFont sizeFont = nameFont;
+     const auto drawHalf
+         = [ & ]( const QRectF& r, const QString& name, qint64 bytes, const QColor& colour, QFont::Weight weight )
+     {
+         const QRectF text = r.adjusted( 14, 0, -14, 0 );
+-        if ( text.width() < 60 )
++        if ( text.width() < 40 )
+         {
+             return;
+         }
+         sizeFont.setWeight( weight );
++        nameFont.setWeight( weight );
+         const QString size = decimalGB( bytes );
+         const qreal needed = QFontMetricsF( nameFont ).horizontalAdvance( name )
+             + QFontMetricsF( sizeFont ).horizontalAdvance( size ) + 12;
+@@ -416,17 +464,17 @@
+ 
+     painter->setPen( Qt::NoPen );
+     painter->setBrush( QColor( 0, 0, 0, 90 ) );
+-    painter->drawRoundedRect( handle.translated( 0, 2 ).adjusted( -1, -1, 1, 1 ), 7, 7 );
++    painter->drawRoundedRect( handle.translated( 0, 1 ).adjusted( -1, -1, 1, 1 ), 5, 5 );
+     painter->setBrush( Qt::white );
+-    painter->drawRoundedRect( handle, 6, 6 );
++    painter->drawRoundedRect( handle, 4, 4 );
+     if ( hasFocus() )
+     {
+         // Dark, then white: the accent alone vanished over the accent half.
+         painter->setBrush( Qt::NoBrush );
+         painter->setPen( QPen( QColor( 0x1a, 0x1c, 0x20 ), 2 ) );
+-        painter->drawRoundedRect( handle.adjusted( -1, -1, 1, 1 ), 7, 7 );
++        painter->drawRoundedRect( handle.adjusted( -1, -1, 1, 1 ), 5, 5 );
+         painter->setPen( QPen( Qt::white, 2 ) );
+-        painter->drawRoundedRect( handle.adjusted( -3, -3, 3, 3 ), 9, 9 );
++        painter->drawRoundedRect( handle.adjusted( -3, -3, 3, 3 ), 7, 7 );
+     }
+ }
+ 
+--- a/src/modules/partition/gui/PartitionSplitterWidget.h
++++ b/src/modules/partition/gui/PartitionSplitterWidget.h
+@@ -52,6 +52,10 @@
+ 
+     qint64 splitPartitionSize() const;
+     qint64 newPartitionSize() const;
++    qint64 smallestSplit() const { return m_itemMinSize; }
++    qint64 largestSplit() const { return m_itemMaxSize; }
++    /// Moves the divider of the focused bar, within what is allowed.
++    void setFocusedSplit( qint64 leftSize );
+ 
+     /** @brief Draw only the partition being split, as two named halves
+      *
+@@ -78,7 +82,6 @@
+     bool isFocused() const { return !m_focusLeft.isEmpty() && m_itemToResize && m_itemToResizeNext; }
+     void paintFocused( QPainter* painter );
+     QRectF focusedHandle() const;
+-    void setFocusedSplit( qint64 leftSize );
+ 
+     void setupItems( const QVector< PartitionSplitterItem >& items );
+ 
+--- /dev/null
++++ b/src/modules/partition/gui/WildWidgets.h
+@@ -0,0 +1,135 @@
++/* === This file is part of Calamares - <https://calamares.io> ===
++ *
++ *   SPDX-FileCopyrightText: 2026 Wild OS Developers <dev@wildos.io>
++ *   SPDX-License-Identifier: GPL-3.0-or-later
++ *
++ *   Calamares is Free Software: see the License-Identifier above.
++ *
++ */
++
++/* What the disk page and the disk editor both draw, to match WCheck and
++ * WDiskBar on the installer's QML pages. */
++
++#ifndef WILDWIDGETS_H
++#define WILDWIDGETS_H
++
++#include <QHBoxLayout>
++#include <QLabel>
++#include <QPainter>
++#include <QPainterPath>
++#include <QWidget>
++
++/// The disk bar's corners: round at its ends, tight where two parts meet.
++inline QPainterPath
++wildBarPart( const QRectF& r, bool first, bool last )
++{
++    const qreal left = qMin( first ? 12.0 : 6.0, r.width() / 2 );
++    const qreal right = qMin( last ? 12.0 : 6.0, r.width() / 2 );
++    QPainterPath p;
++    p.moveTo( r.left() + left, r.top() );
++    p.lineTo( r.right() - right, r.top() );
++    p.quadTo( r.topRight(), QPointF( r.right(), r.top() + right ) );
++    p.lineTo( r.right(), r.bottom() - right );
++    p.quadTo( r.bottomRight(), QPointF( r.right() - right, r.bottom() ) );
++    p.lineTo( r.left() + left, r.bottom() );
++    p.quadTo( r.bottomLeft(), QPointF( r.left(), r.bottom() - left ) );
++    p.lineTo( r.left(), r.top() + left );
++    p.quadTo( r.topLeft(), QPointF( r.left() + left, r.top() ) );
++    p.closeSubpath();
++    return p;
++}
++
++static constexpr int WILD_BAR_HEIGHT = 52;
++static constexpr int WILD_BAR_GAP = 3;
++
++/// The whole disk as one part, for an install that takes all of it.
++class WildWholeBar : public QWidget
++{
++public:
++    WildWholeBar( const QString& name, const QString& size, QWidget* parent )
++        : QWidget( parent )
++        , m_name( name )
++        , m_size( size )
++    {
++        setFixedHeight( WILD_BAR_HEIGHT );
++        setAccessibleName( name + QStringLiteral( ", " ) + size );
++    }
++
++protected:
++    void paintEvent( QPaintEvent* ) override
++    {
++        QPainter p( this );
++        p.setRenderHint( QPainter::Antialiasing );
++        p.fillPath( wildBarPart( QRectF( rect() ), true, true ), QColor( 0x8f, 0xb4, 0xff ) );
++        QFont f = font();
++        f.setPixelSize( 13 );
++        f.setWeight( QFont::Medium );
++        p.setFont( f );
++        p.setPen( QColor( 0x0f, 0x15, 0x30 ) );
++        const QRect text = rect().adjusted( 14, 0, -14, 0 );
++        p.drawText( text, Qt::AlignLeft | Qt::AlignVCenter, m_name );
++        p.drawText( text, Qt::AlignRight | Qt::AlignVCenter, m_size );
++    }
++
++private:
++    QString m_name;
++    QString m_size;
++};
++
++/// A tick or a warning sign beside a sentence or two.
++class WildNote : public QWidget
++{
++public:
++    enum Kind
++    {
++        Fine,
++        Careful
++    };
++
++    explicit WildNote( QWidget* parent )
++        : QWidget( parent )
++        , m_text( new QLabel( this ) )
++    {
++        auto* layout = new QHBoxLayout( this );
++        layout->setContentsMargins( 30, 0, 0, 0 );
++        m_text->setObjectName( "wildNote" );
++        m_text->setWordWrap( true );
++        m_text->setAlignment( Qt::AlignLeft | Qt::AlignTop );
++        setSizePolicy( QSizePolicy::Preferred, QSizePolicy::Maximum );
++        layout->addWidget( m_text );
++    }
++
++    void setNote( Kind kind, const QString& text )
++    {
++        m_kind = kind;
++        m_text->setText( text );
++        update();
++    }
++
++protected:
++    void paintEvent( QPaintEvent* ) override
++    {
++        QPainter p( this );
++        p.setRenderHint( QPainter::Antialiasing );
++        const QColor ink = m_kind == Fine ? QColor( 0xa8, 0xec, 0xc8 ) : QColor( 0xf2, 0xc4, 0x6b );
++        p.setPen( QPen( ink, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin ) );
++        p.scale( 0.75, 0.75 );
++        if ( m_kind == Fine )
++        {
++            p.drawEllipse( QPointF( 12, 12 ), 9, 9 );
++            p.drawPolyline( QPolygonF { QPointF( 8, 12.3 ), QPointF( 10.9, 15.2 ), QPointF( 16, 9.6 ) } );
++        }
++        else
++        {
++            p.drawPolygon( QPolygonF { QPointF( 12, 3.5 ), QPointF( 21.5, 20 ), QPointF( 2.5, 20 ) } );
++            p.drawLine( QPointF( 12, 10 ), QPointF( 12, 14.5 ) );
++            p.drawPoint( QPointF( 12, 17.3 ) );
++        }
++    }
++
++private:
++    QLabel* m_text;
++    Kind m_kind = Fine;
++};
++
++#endif
+--- a/src/modules/partition/PartitionViewStep.cpp
++++ b/src/modules/partition/PartitionViewStep.cpp
+@@ -16,8 +16,8 @@
+ #include "Config.h"
+ #include "core/BootLoaderModel.h"
+ #include "core/DeviceModel.h"
+-#include "core/KPMHelpers.h"
+ #include "core/PartitionCoreModule.h"
++#include "core/PartitionInfo.h"
+ #include "gui/ChoicePage.h"
+ #include "gui/EncryptWidget.h"
+ #include "gui/PartitionBarsView.h"
+@@ -25,6 +25,7 @@
+ #include "gui/DiskEditorPage.h"
+ #include "partition/FileSystem.h"
+ #include "partition/PartitionIterator.h"
++#include "partition/PartitionQuery.h"
+ 
+ #include "Branding.h"
+ #include "GlobalStorage.h"
+@@ -410,13 +411,15 @@
+     {
+         Calamares::JobQueue::instance()->globalStorage()->insert( "wildosEditorOpen", false );
+         m_widget->setCurrentWidget( m_choicePage );
+-        m_choicePage->setLastSelectedDeviceIndex( m_manualPartitionPage->selectedDeviceIndex() );
++        const int index = m_manualPartitionPage->selectedDeviceIndex();
+ 
+         if ( m_manualPartitionPage )
+         {
++            m_core->disconnect( m_manualPartitionPage );
+             m_manualPartitionPage->deleteLater();
+             m_manualPartitionPage = nullptr;
+         }
++        m_choicePage->setLastSelectedDeviceIndex( index );
+     }
+ }
+ 
+@@ -513,20 +516,22 @@
+     {
+         auto* table = device->partitionTable();
+         cDebug() << "Found device for bootloader" << device->deviceNode();
+-        if ( table && table->type() == PartitionTable::TableType::gpt )
++        if ( !table || table->type() != PartitionTable::TableType::gpt )
+         {
+-            // So this is a BIOS system, and the bootloader will be installed on a GPT system
+-            for ( const auto& partition : std::as_const( table->children() ) )
+-            {
+-                using Calamares::Units::operator""_MiB;
+-                if ( ( partition->activeFlags() & KPM_PARTITION_FLAG( BiosGrub ) )
+-                     && ( partition->fileSystem().type() == FileSystem::Unformatted )
+-                     && ( partition->capacity() >= 8_MiB ) )
+-                {
+-                    cDebug() << Logger::SubEntry << "Partition" << partition->devicePath() << partition->partitionPath()
+-                             << "is a suitable" << biosFlagName << "partition";
+-                    return false;
+-                }
++            // On an MBR disk GRUB goes in the space before the first partition.
++            return false;
++        }
++        for ( const auto& partition : std::as_const( table->children() ) )
++        {
++            // GRUB needs well under the 1 MB that the disk editor, and most
++            // other systems, give this area.
++            constexpr qint64 enough = 900 * 1024;
++            if ( ( PartitionInfo::flags( partition ) & KPM_PARTITION_FLAG( BiosGrub ) )
++                 && partition->capacity() >= enough )
++            {
++                cDebug() << Logger::SubEntry << "Partition" << partition->devicePath() << partition->partitionPath()
++                         << "is a suitable" << biosFlagName << "partition";
++                return false;
+             }
+         }
+         cDebug() << Logger::SubEntry << "No suitable partition for" << biosFlagName << "found";
+@@ -726,8 +731,11 @@
+             Logger::Once o;
+ 
+             const bool okType = esp && PartUtils::isEfiFilesystemSuitableType( esp );
+-            const bool okRecommendedSize = esp && PartUtils::isEfiFilesystemRecommendedSize( esp );
+-            const bool okMinimumSize = esp && PartUtils::isEfiFilesystemMinimumSize( esp );
++            // Windows makes its own 100 MB, and Wild OS adds only a few MB to
++            // it, as it does beside Windows. The sizes are for a new one.
++            const bool fromBefore = esp && !Calamares::Partition::isPartitionNew( esp );
++            const bool okRecommendedSize = esp && ( fromBefore || PartUtils::isEfiFilesystemRecommendedSize( esp ) );
++            const bool okMinimumSize = esp && ( fromBefore || PartUtils::isEfiFilesystemMinimumSize( esp ) );
+             const bool okFlag = esp && PartUtils::isEfiBootable( esp );
+ 
+             const bool espExistsButIsWrong = esp && !( okType && okMinimumSize && okFlag );

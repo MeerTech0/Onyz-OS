@@ -1,0 +1,28 @@
+# Links rather than files in /etc/grub.d. A configuration file there would
+# stay behind when wildos-base is removed and keep adding Onyz OS entries
+# beside the restored Kicksecure ones, and a fix to the menu has to reach
+# every system without a question about a changed configuration file.
+usr/lib/wildos/grub.d/10_wildos etc/grub.d/10_wildos
+usr/lib/wildos/grub.d/31_wildos_firmware etc/grub.d/31_wildos_firmware
+
+# rpcbind arrives with nfs-common (through dracut's network support) and
+# listens on port 111 to every network the computer joins. A desktop has no
+# use for it, and NFSv4 shares still mount without it, so it is masked.
+dev/null etc/systemd/system/rpcbind.service
+dev/null etc/systemd/system/rpcbind.socket
+
+# Turned on for every installed system; it only acts where the installer
+# found Windows on the same computer.
+usr/lib/systemd/system/wildos-windows-clock.service usr/lib/systemd/system/multi-user.target.wants/wildos-windows-clock.service
+usr/lib/systemd/system/wildos-memory-mode.service usr/lib/systemd/system/graphical.target.wants/wildos-memory-mode.service
+usr/lib/systemd/system/wildos-memory-mode.path usr/lib/systemd/system/paths.target.wants/wildos-memory-mode.path
+
+# These have no [Install] section, so there is no link in /etc for a later
+# version to leave behind.
+usr/lib/systemd/system/wildos-fstab-cifs.service usr/lib/systemd/system/sysinit.target.wants/wildos-fstab-cifs.service
+usr/lib/systemd/system/wildos-fstab-cifs.path usr/lib/systemd/system/paths.target.wants/wildos-fstab-cifs.path
+
+# The pc symbols in /etc/xkb/symbols/pc include the system file under this
+# name and adjust Left Alt there, so options such as lv3:lalt_switch keep
+# working; /etc/xkb comes before /usr/share/X11/xkb in libxkbcommon's path.
+usr/share/X11/xkb/symbols/pc etc/xkb/symbols/wildos_pc

@@ -1,0 +1,8 @@
+[Unit]
+Description=What the shutdown screen says
+DefaultDependencies=no
+After=plymouth-reboot.service plymouth-poweroff.service plymouth-halt.service plymouth-kexec.service
+ConditionKernelCommandLine=splash
+
+[Service]
+ExecStart=/usr/libexec/wildos/shutdown-status

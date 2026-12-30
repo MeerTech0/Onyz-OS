@@ -1,0 +1,110 @@
+#!/bin/sh
+# The live session, started by SDDM for the live user (90-wildos-live.conf).
+#
+# The USB start-up menu passes wildos.mode=install or wildos.mode=try. In
+# install mode the installer comes up straight away, alone in KWin, with no
+# desktop behind it (it draws the wallpaper itself). When it closes, the
+# normal live desktop starts, with the "Install Onyz OS" launcher on it. Try
+# mode, or no mode at all, is the live desktop as before.
+#
+# The installer opens this way once per start, so signing out and back in
+# lands on the desktop.
+
+desktop() {
+    exec /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland
+}
+
+installer() {
+    /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed \
+        kwin_wayland --drm --xwayland --locale1 --no-lockscreen --no-global-shortcuts --no-kactivities \
+        --exit-with-session /usr/bin/install-wildos
+}
+
+# Safe graphics (nomodeset) keeps every graphics driver off, and Debian's
+# kernel is built without the one that would stand in for them (simpledrm),
+# so there is no /dev/dri card and KWin cannot start at all. The firmware's
+# framebuffer is still there, which an X server can draw on, and the
+# installer is an X program already. There is no desktop to go on to
+# afterwards, so this returns only when X never came up.
+basic_installer() {
+    [ -e /dev/fb0 ] || return 1
+    number=0
+    while [ -e "/tmp/.X11-unix/X$number" ]; do number=$((number + 1)); done
+    XAUTHORITY="${XDG_RUNTIME_DIR:-/tmp}/wildos-installer.xauth"
+    DISPLAY=":$number"
+    xauth -q -f "$XAUTHORITY" add "$DISPLAY" . "$(mcookie)" || return 1
+    sudo Xorg "$DISPLAY" "vt${XDG_VTNR:-1}" -keeptty -nolisten tcp -noreset -auth "$XAUTHORITY" &
+    i=0
+    while ! DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" xset q >/dev/null 2>&1; do
+        i=$((i + 1))
+        if [ $i -ge 60 ]; then
+            unset XAUTHORITY DISPLAY
+            return 1
+        fi
+        sleep 0.25
+    done
+    export DISPLAY XAUTHORITY XDG_SESSION_TYPE=x11
+    if [ -r /etc/default/keyboard ]; then
+        . /etc/default/keyboard
+        setxkbmap -layout "${XKBLAYOUT:-gb}" -variant "${XKBVARIANT:-}" -option "${XKBOPTIONS:-}" || true
+    fi
+    # Closing the installer would leave an empty screen, so it opens again.
+    while install-wildos; do :; done
+}
+
+mode=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^wildos\.mode=//p' | tail -n 1)
+once="${XDG_RUNTIME_DIR:-/tmp}/wildos-installer-opened"
+
+# Start-up recovery (wildos-recovery): this image started from the reset
+# copy inside an installed PC's encrypted disk. Its recovery screens come up
+# alone in KWin, with the installed PC's keyboard layout, and never the
+# desktop.
+if [ "$mode" = recovery ] && [ -x /usr/libexec/wildos/recovery-session ]; then
+    layout=gb
+    for keyboard in /run/initramfs/live/@/etc/default/keyboard /run/initramfs/live/etc/default/keyboard; do
+        if [ -r "$keyboard" ]; then
+            layout=$(sed -n 's/^XKBLAYOUT="\{0,1\}\([^",]*\).*/\1/p' "$keyboard" | head -n 1)
+            break
+        fi
+    done
+    layout=${layout:-gb}
+    layouts=$layout
+    if [ "$layout" != us ]; then layouts="$layout,us"; fi
+    mkdir -p "$HOME/.config"
+    printf '[Layout]\nUse=true\nLayoutList=%s\n' "$layouts" > "$HOME/.config/kxkbrc"
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORMTHEME=kde
+    exec /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed \
+        kwin_wayland --drm --xwayland --locale1 --no-lockscreen --no-global-shortcuts --no-kactivities \
+        --exit-with-session /usr/libexec/wildos/recovery-session
+fi
+
+if [ "$mode" = install ] && [ ! -e "$once" ]; then
+    : > "$once"
+    # Belt and braces with the sddm.service drop-in: never take the screen
+    # while the boot splash is still up (at most 15 seconds).
+    i=0
+    while plymouth --ping 2>/dev/null && [ $i -lt 75 ]; do
+        sleep 0.2
+        i=$((i + 1))
+    done
+    # Only with the drivers off on purpose: a card whose driver is still
+    # loading would be missing here for a moment too.
+    if grep -qw nomodeset /proc/cmdline && ! ls /dev/dri/card* >/dev/null 2>&1; then
+        basic_installer && exit 0
+    fi
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORMTHEME=kde
+    started=$(cut -d. -f1 /proc/uptime)
+    status=0
+    installer || status=$?
+    ended=$(cut -d. -f1 /proc/uptime)
+    # Cancelling the installer ends with 0. KWin going down in the first half
+    # minute left a black screen with no way on, so it gets one more try with
+    # everything drawn by the processor, in case the graphics card's 3D is
+    # what stopped it (#691). The desktop after it is drawn the same way.
+    if [ "$status" -ne 0 ] && [ $((ended - started)) -lt 30 ]; then
+        echo "live-session: the installer's screen closed with status $status, trying again without graphics acceleration" >&2
+        export KWIN_COMPOSE=Q LIBGL_ALWAYS_SOFTWARE=1
+        installer || true
+    fi
+fi
+desktop

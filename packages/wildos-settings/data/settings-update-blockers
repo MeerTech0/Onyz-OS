@@ -1,0 +1,194 @@
+#!/usr/bin/python3
+"""Installed apps that stop every update because they need a version
+of a part that nobody has, and the way to remove one.
+
+  settings-update-blockers
+      Prints them as JSON, for Settings > System > Fix a problem. Needs no
+      privileges and changes nothing:
+        [{"package": P, "name": N,   what it is, and what its launcher says
+          "part": D, "newer": true,  the part, and whether it is here but too old
+          "also": [P...],            what else would go, as it needs P
+          "alsoNames": [N...],
+          "keep": false}]            true when it cannot go: a part of the
+                                     system is, or needs, one of them
+  settings-update-blockers remove PACKAGE [ALSO...]
+      Removes one of them, as root through pkexec
+      (org.wildos.settings.update-remove-blocker). It works everything out
+      again and refuses unless PACKAGE is in the list and what would go with
+      it is exactly what the person was shown. A restore point comes first.
+      Exit 0 means it is gone.
+
+A part that nobody has under any version is not here: settings-update-parts
+lets those apps stay. Nothing from Onyz OS's, Debian's or Kicksecure's own
+servers is ever offered.
+"""
+import importlib.machinery
+import importlib.util
+import json
+import locale
+import os
+import re
+import subprocess
+import sys
+
+import apt_pkg
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RESTORE_POINTS = "/usr/libexec/wildos/restore-points"
+# Whoever looks after a package says so in it, which still tells when no
+# source has it any more.
+OWN_MAINTAINERS = re.compile(r"@([a-z0-9-]+\.)*(debian\.org|debian\.net|wildos\.io|kicksecure\.com|whonix\.org)\b", re.IGNORECASE)
+
+
+def sibling(name):
+    """Another helper beside this one, for what it already knows."""
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), os.path.join(HERE, name))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+sys.dont_write_bytecode = True
+parts = sibling("settings-update-parts")
+# With the apps Onyz OS serves for their makers.
+SOURCES = parts.OWN | {"dl.wildos.io"}
+
+
+def part_of_the_system(package, records):
+    """Not by the installed version alone: one that has since been replaced
+    in the sources is in none of them."""
+    if package.essential or package.important or package.name.startswith("wildos-") or package.name == "apt":
+        return True
+    installed = package.current_ver
+    if any(index.origin in SOURCES and not index.not_source for version in package.version_list for index, _ in version.file_list):
+        return True
+    if installed.priority in (apt_pkg.PRI_REQUIRED, apt_pkg.PRI_IMPORTANT):
+        return True
+    records.lookup(installed.file_list[0])
+    return OWN_MAINTAINERS.search(records.maintainer) is not None
+
+
+def needs(package):
+    for kind in ("PreDepends", "Depends"):
+        yield from package.current_ver.depends_list.get(kind, [])
+
+
+def met_by(group):
+    """The installed packages that satisfy one dependency."""
+    return {version.parent_pkg.id for dep in group for version in dep.all_targets()
+            if version.parent_pkg.current_ver is not None and version.parent_pkg.current_ver.id == version.id}
+
+
+def goes_with(package, installed):
+    """What needs `package` and could not stay without it, however far
+    down."""
+    gone = {package.id}
+    also = []
+    found = True
+    while found:
+        found = False
+        for other in installed:
+            if other.id in gone:
+                continue
+            for group in needs(other):
+                met = met_by(group)
+                if met and met <= gone:
+                    gone.add(other.id)
+                    also.append(other)
+                    found = True
+                    break
+    return also
+
+
+def wanted(package):
+    """The dependency of `package` that nothing here or in the sources
+    meets, and that no stand-in can: (part, whether it is here and only too
+    old), or None."""
+    for group in needs(package):
+        if any(parts.can_be_had(dep) for dep in group):
+            continue
+        if parts.stand_in_for(group):
+            continue
+        real = [dep for dep in group if dep.target_pkg.version_list]
+        if not real:
+            return group[0].target_pkg.name, False
+        dep = next((dep for dep in real if dep.target_pkg.current_ver is not None), real[0])
+        version = dep.target_pkg.current_ver or dep.target_pkg.version_list[0]
+        newer = bool(dep.target_ver) and dep.comp_type in (">", ">>", ">=", "=") and apt_pkg.version_compare(dep.target_ver, version.ver_str) >= 0
+        return dep.target_pkg.name, newer
+    return None
+
+
+def label(package, launcher_name):
+    return launcher_name(package.name) or package.name
+
+
+def blockers():
+    apt_pkg.init()
+    cache = apt_pkg.Cache(None)
+    if not parts.lists_here(cache):
+        return []
+    records = apt_pkg.PackageRecords(cache)
+    installed = [package for package in cache.packages if package.current_ver is not None]
+    found = [(package, wanted(package)) for package in installed]
+    found = [(package, want) for package, want in found if want and not part_of_the_system(package, records)]
+    if not found:
+        return []
+    launcher_name = sibling("settings-update-keep").launcher_name
+    listed = []
+    for package, (part, newer) in found:
+        also = sorted(goes_with(package, installed), key=lambda p: p.name)
+        listed.append({
+            "package": package.get_fullname(True), "name": label(package, launcher_name), "part": part, "newer": newer,
+            "also": [other.get_fullname(True) for other in also], "alsoNames": [label(other, launcher_name) for other in also],
+            "keep": any(part_of_the_system(other, records) for other in also),
+        })
+    return sorted(listed, key=lambda b: b["package"])
+
+
+def restore_point(when, name=""):
+    if os.access(RESTORE_POINTS, os.X_OK):
+        subprocess.run([RESTORE_POINTS, when], env=dict(os.environ, WILDOS_RESTORE_LABEL="Before removing " + name) if name else None,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def remove(package, also):
+    chosen = next((b for b in blockers() if b["package"] == package), None)
+    if chosen is None:
+        print("%s does not stop updates, so it is not removed here" % package, file=sys.stderr)
+        return 3
+    if chosen["keep"]:
+        print("a part of the system needs %s" % package, file=sys.stderr)
+        return 3
+    if sorted(also) != sorted(chosen["also"]):
+        print("removing %s would also remove: %s" % (package, " ".join(chosen["also"]) or "nothing"), file=sys.stderr)
+        return 3
+    restore_point("apt-pre", package)
+    # dpkg rather than apt, which removes nothing while a second app is in
+    # the same state. dpkg refuses by itself what would break another
+    # package. Settings stay, as when an app is uninstalled.
+    command = ["dpkg", "--force-hold", "--remove", package] + chosen["also"]
+    if os.path.isdir("/run/systemd/system"):
+        command = ["systemd-inhibit", "--what=shutdown:sleep", "--who=Onyz OS", "--why=Removing an app", "--mode=block"] + command
+    done = subprocess.run(command, env=dict(os.environ, LC_ALL="C", DEBIAN_FRONTEND="noninteractive"), stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL).returncode
+    restore_point("apt-post")
+    return 1 if done else 0
+
+
+def main(args):
+    if not args:
+        print(json.dumps(blockers()))
+        return 0
+    if args[0] == "remove" and len(args) > 1:
+        return remove(args[1], args[2:])
+    print("usage: settings-update-blockers [remove PACKAGE [ALSO...]]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:
+        pass
+    sys.exit(main(sys.argv[1:]))

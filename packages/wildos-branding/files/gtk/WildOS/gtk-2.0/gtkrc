@@ -1,0 +1,2 @@
+# The dark scheme is the default. gtk2-theme points each account at its own.
+include "dark/gtkrc"

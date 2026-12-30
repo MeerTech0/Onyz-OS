@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="te">
+    <context>
+        <name>DesktopWindow</name>
+        <message>
+            <source>Leave full screen</source>
+            <translation>పూర్తి స్క్రీన్ నుండి నిష్క్రమించు</translation>
+        </message>
+        <message>
+            <source>Windows desktop</source>
+            <translation>Windows డెస్క్‌టాప్</translation>
+        </message>
+    </context>
+    <context>
+        <name>Rail</name>
+        <message>
+            <source>%1 closed before it opened</source>
+            <translation>%1 తెరుచుకోక ముందే మూసుకుపోయింది</translation>
+        </message>
+        <message>
+            <source>It may have run into a problem. You can try opening it again.</source>
+            <translation>దానికి ఏదో సమస్య వచ్చి ఉండవచ్చు. మళ్లీ తెరవడానికి ప్రయత్నించవచ్చు.</translation>
+        </message>
+        <message>
+            <source>Windows mode</source>
+            <translation>Windows మోడ్</translation>
+        </message>
+        <message>
+            <source>%1 hasn't closed</source>
+            <translation>%1 మూసుకోలేదు</translation>
+        </message>
+        <message>
+            <source>The app</source>
+            <translation>యాప్</translation>
+        </message>
+        <message>
+            <source>It has changes that aren't saved, so it's still open in the background.</source>
+            <translation>సేవ్ చేయని మార్పులు ఉన్నందున, అది ఇంకా బ్యాక్‌గ్రౌండ్‌లో తెరిచే ఉంది.</translation>
+        </message>
+        <message>
+            <source>Show it</source>
+            <translation>చూపించు</translation>
+        </message>
+        <message>
+            <source>%1 hasn't shown its window</source>
+            <translation>%1 దాని విండోను చూపించలేదు</translation>
+        </message>
+        <message>
+            <source>%1 is running in Windows, but its window hasn't appeared.</source>
+            <translation>%1 Windowsలో రన్ అవుతోంది, కానీ దాని విండో కనిపించలేదు.</translation>
+        </message>
+        <message>
+            <source>%1 hasn't opened</source>
+            <translation>%1 తెరుచుకోలేదు</translation>
+        </message>
+        <message>
+            <source>Windows is taking much longer than usual to start.</source>
+            <translation>Windows ప్రారంభం కావడానికి సాధారణం కంటే చాలా ఎక్కువ సమయం పడుతోంది.</translation>
+        </message>
+        <message>
+            <source>Windows has started, but it is taking much longer than usual to get ready.</source>
+            <translation>Windows ప్రారంభమైంది, కానీ సిద్ధం కావడానికి సాధారణం కంటే చాలా ఎక్కువ సమయం పడుతోంది.</translation>
+        </message>
+        <message>
+            <source>Signing in to Windows is taking much longer than usual.</source>
+            <translation>Windowsకి సైన్ ఇన్ చేయడానికి సాధారణం కంటే చాలా ఎక్కువ సమయం పడుతోంది.</translation>
+        </message>
+        <message>
+            <source>Windows is running, but %1 hasn't started yet.</source>
+            <translation>Windows రన్ అవుతోంది, కానీ %1 ఇంకా ప్రారంభం కాలేదు.</translation>
+        </message>
+        <message>
+            <source>%1 started, but its window hasn't appeared.</source>
+            <translation>%1 ప్రారంభమైంది, కానీ దాని విండో కనిపించలేదు.</translation>
+        </message>
+        <message>
+            <source>%1 is taking much longer than usual to open.</source>
+            <translation>%1 తెరుచుకోవడానికి సాధారణం కంటే చాలా ఎక్కువ సమయం పడుతోంది.</translation>
+        </message>
+        <message>
+            <source>Starting Windows</source>
+            <translation>Windows ప్రారంభమవుతోంది</translation>
+        </message>
+        <message>
+            <source>Reconnecting to Windows</source>
+            <translation>Windowsకి మళ్లీ కనెక్ట్ అవుతోంది</translation>
+        </message>
+        <message>
+            <source>If it starts, it will still open here. You can also try again.</source>
+            <translation>అది ప్రారంభమైతే, ఇక్కడే తెరుచుకుంటుంది. మీరు మళ్లీ ప్రయత్నించవచ్చు కూడా.</translation>
+        </message>
+        <message>
+            <source>%1 is already running</source>
+            <translation>%1 ఇప్పటికే రన్ అవుతోంది</translation>
+        </message>
+        <message>
+            <source>%1 is already running in Windows but isn't showing a window.</source>
+            <translation>%1 Windowsలో ఇప్పటికే రన్ అవుతోంది, కానీ ఏ విండోనూ చూపించడం లేదు.</translation>
+        </message>
+        <message>
+            <source>Ending it loses anything it hasn't saved.</source>
+            <translation>దీన్ని ముగిస్తే సేవ్ చేయనిది అంతా పోతుంది.</translation>
+        </message>
+        <message>
+            <source>%1 couldn't be ended</source>
+            <translation>%1ని ముగించడం సాధ్యం కాలేదు</translation>
+        </message>
+        <message>
+            <source>Windows didn't end it. Shut Windows down in Settings, then try again.</source>
+            <translation>Windows దీన్ని ముగించలేదు. సెట్టింగ్‌లలో Windowsని షట్ డౌన్ చేసి, మళ్లీ ప్రయత్నించండి.</translation>
+        </message>
+        <message>
+            <source>Ending %1 in Windows</source>
+            <translation>Windowsలో %1ని ముగిస్తోంది</translation>
+        </message>
+        <message>
+            <source>%1 is already running in Windows</source>
+            <translation>%1 ఇప్పటికే Windowsలో రన్ అవుతోంది</translation>
+        </message>
+        <message>
+            <source>Signing in</source>
+            <translation>సైన్ ఇన్ అవుతోంది</translation>
+        </message>
+        <message>
+            <source>Opening %1</source>
+            <translation>%1 తెరుచుకుంటోంది</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>రద్దు చేయి</translation>
+        </message>
+        <message>
+            <source>End it and open again</source>
+            <translation>ముగించి మళ్లీ తెరువు</translation>
+        </message>
+        <message>
+            <source>Keep waiting</source>
+            <translation>వేచి ఉండు</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>మళ్లీ ప్రయత్నించు</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>మూసివేయి</translation>
+        </message>
+        <message>
+            <source>Wait on the taskbar</source>
+            <translation>టాస్క్‌బార్‌లో వేచి ఉండు</translation>
+        </message>
+        <message>
+            <source>Windows is finishing its updates</source>
+            <translation>Windows తన అప్‌డేట్‌లను పూర్తి చేస్తోంది</translation>
+        </message>
+        <message>
+            <source>%1 will open when they are done</source>
+            <translation>అవి పూర్తయ్యాక %1 తెరుచుకుంటుంది</translation>
+        </message>
+        <message>
+            <source>%1 is taking longer than usual</source>
+            <translation>%1 కు సాధారణం కంటే ఎక్కువ సమయం పడుతోంది</translation>
+        </message>
+        <message>
+            <source>Windows is installing updates</source>
+            <translation>Windows అప్‌డేట్‌లను ఇన్‌స్టాల్ చేస్తోంది</translation>
+        </message>
+        <message>
+            <source>Windows is updating %1</source>
+            <translation>Windows %1 ను అప్‌డేట్ చేస్తోంది</translation>
+        </message>
+        <message>
+            <source>Windows is still installing updates.</source>
+            <translation>Windows ఇంకా అప్‌డేట్‌లను ఇన్‌స్టాల్ చేస్తోంది.</translation>
+        </message>
+        <message>
+            <source>Windows is still updating %1.</source>
+            <translation>Windows ఇంకా %1 ను అప్‌డేట్ చేస్తోంది.</translation>
+        </message>
+    </context>
+    <context>
+        <name>RailWindow</name>
+        <message>
+            <source>Windows isn't responding. Reconnecting...</source>
+            <translation>Windows స్పందించడం లేదు. మళ్లీ కనెక్ట్ అవుతోంది...</translation>
+        </message>
+    </context>
+</TS>
