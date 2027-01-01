@@ -117,6 +117,7 @@ mapfile -t ends < <(grep -n '^[[:space:]]*cached="\$REBUILDS/' "$BUILD" | cut -d
 [ ${#ends[@]} -gt 0 ] || die "found no rebuilds in build.sh"
 
 wanted=() compile=() fetched=() kept=()
+resolved_counts=
 for end in "${ends[@]}"; do
     start=$(head -n "$end" "$BUILD" | grep -n '^($' | tail -1 | cut -d: -f1)
     block=$(sed -n "$((start + 1)),${end}p" "$BUILD")
@@ -140,29 +141,54 @@ printf '%s\t%s\t%s\n' \"\$cached\" \"\$version\$(wildos_suffix $name)\" \"\$stam
         || die "build.sh line $end: the $dir block failed"
     IFS=$'\t' read -r cached full stamp <<<"$out"
     [ -n "$full" ] && [ -n "$stamp" ] && [[ "$cached" == "$REBUILDS/$dir/"* ]] || die "build.sh line $end: odd result: $out"
-    wanted+=("$dir/${cached##*/}")
 
+    # When building from a rebased/single-commit fork (WILDOS_REBUILDS_MATCH_BASE=1),
+    # git rev-list counts are 1 rather than upstream's +wildosN. Match the signed
+    # published rebuild by exact Debian base version instead (preferring stable,
+    # then beta) and record its +wildosN for build.sh's cache key.
+    base=${full%+wildos*}
+    pick=
+    src=
+    if [ "${WILDOS_REBUILDS_MATCH_BASE:-}" = 1 ]; then
+        for suite in $SUITES; do
+            hit=$(awk -F'\t' -v s="$suite" -v p="$anchor" -v b="$base" '
+                $1 == s && $2 == p && index($3, b "+wildos") == 1 {
+                    n = substr($3, length(b) + 8)
+                    if (n ~ /^[0-9]+$/) { print $4 "\t" $3 "\t" n; exit }
+                }' "$TMP/index")
+            if [ -n "$hit" ]; then
+                IFS=$'\t' read -r src matched_ver matched_n <<<"$hit"
+                full=$matched_ver
+                cached="$REBUILDS/$dir/${full}-${stamp}"
+                resolved_counts="$resolved_counts $name=$matched_n"
+                pick=$suite
+                break
+            fi
+        done
+    else
+        # The version number has to stand for the stamp: N counts commits to
+        # build/patches/<name>, and the stamp must hash those patches and nothing else.
+        expected="stamp=\$(cat \"\$SRC\"/build/patches/$name/*.patch | sha256sum | cut -c1-12)"
+        if [ "$stampline" != "$expected" ] || [ ! -d "$SRC/build/patches/$name" ] \
+            || [[ " ${WILDOS_PATCH_COUNTS:-} " != *" $name="* ]]; then
+            loud "$dir $full will be COMPILED: its stamp is not tied to its version number, so a published copy can't be trusted to match"
+            compile+=("$dir")
+            continue
+        fi
+        # The source package, from the published copy of the package build.sh
+        # reads Debian's version from; then all of that source's packages at
+        # that version, from one suite.
+        for suite in $SUITES; do
+            src=$(awk -F'\t' -v s="$suite" -v p="$anchor" -v v="$full" '$1 == s && $2 == p && $3 == v { print $4; exit }' "$TMP/index")
+            [ -n "$src" ] && { pick=$suite; break; }
+        done
+    fi
     if [ -d "$cached" ]; then
+        wanted+=("$dir/${cached##*/}")
         kept+=("$dir $full")
         continue
     fi
-    # The version number has to stand for the stamp: N counts commits to
-    # build/patches/<name>, and the stamp must hash those patches and nothing else.
-    expected="stamp=\$(cat \"\$SRC\"/build/patches/$name/*.patch | sha256sum | cut -c1-12)"
-    if [ "$stampline" != "$expected" ] || [ ! -d "$SRC/build/patches/$name" ] \
-        || [[ " ${WILDOS_PATCH_COUNTS:-} " != *" $name="* ]]; then
-        loud "$dir $full will be COMPILED: its stamp is not tied to its version number, so a published copy can't be trusted to match"
-        compile+=("$dir")
-        continue
-    fi
-    # The source package, from the published copy of the package build.sh
-    # reads Debian's version from; then all of that source's packages at
-    # that version, from one suite.
-    pick=
-    for suite in $SUITES; do
-        src=$(awk -F'\t' -v s="$suite" -v p="$anchor" -v v="$full" '$1 == s && $2 == p && $3 == v { print $4; exit }' "$TMP/index")
-        [ -n "$src" ] && { pick=$suite; break; }
-    done
+    wanted+=("$dir/${cached##*/}")
     if [ -z "$pick" ]; then
         published=$(awk -F'\t' -v p="$anchor" '$2 == p { print $1 " " $3 }' "$TMP/index" | sort -u | paste -sd, | sed 's/,/, /g')
         loud "$dir $full will be COMPILED: the update repository has ${published:-no $anchor} (build.sh wants $full)"
@@ -191,6 +217,10 @@ if [ "${WILDOS_REBUILDS_PRUNE:-}" = 1 ]; then
         rel=${entry#"$REBUILDS"/}
         [[ " ${wanted[*]} " == *" $rel "* ]] || { rm -rf "$entry"; echo "pruned $rel"; }
     done
+fi
+
+if [ -n "$resolved_counts" ]; then
+    printf '%s\n' "$resolved_counts" > "$REBUILDS/.resolved-patch-counts"
 fi
 
 for x in "${kept[@]}"; do echo "in the cache already: $x"; done

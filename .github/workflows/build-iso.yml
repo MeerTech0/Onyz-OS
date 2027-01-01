@@ -47,9 +47,11 @@ jobs:
           WILDOS_CACHE: ${{ github.workspace }}/.cache/apt
           WILDOS_REBUILDS: ${{ github.workspace }}/.cache/rebuilds
           WILDOS_REBUILDS_FROM: ${{ inputs.use_upstream_rebuilds == false && '' || 'https://deb.wildos.io' }}
+          WILDOS_REBUILDS_MATCH_BASE: ${{ inputs.use_upstream_rebuilds == false && '' || '1' }}
         run: |
           chmod +x build-iso.sh tools/*.sh build/*.sh build/iso/*.sh build/hooks/*.sh packages/*/debian/rules 2>/dev/null || true
           ./build-iso.sh
+          df -h
 
       - name: Inspect built ISO
         id: iso
@@ -93,8 +95,16 @@ jobs:
             ASSETS=$(ls "${ISO_PATH}.part"* "$SHA_PATH" | tr '\n' ' ')
             NOTE="Note: The ISO exceeded GitHub Releases' 2 GiB per-file limit, so it is attached as split parts. Combine with: \`cat $(basename "$ISO_PATH").part* > $(basename "$ISO_PATH")\` (Linux/macOS) or \`copy /b $(basename "$ISO_PATH").part* $(basename "$ISO_PATH")\` (Windows cmd)."
           fi
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "Onyz OS ${TAG}" \
-              --notes "Onyz OS — Created by Onyz Studio. Bootable Debian 13 (Trixie) + KDE Plasma 6 live ISO.\n\n${NOTE}" \
-              --latest
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            {
+              echo "Onyz OS — Created by Onyz Studio."
+              echo ""
+              echo "Bootable 64-bit Debian 13 (Trixie) + KDE Plasma 6 live ISO."
+              if [ -n "$NOTE" ]; then
+                echo ""
+                echo "$NOTE"
+              fi
+            } > /tmp/release-notes.md
+            gh release create "$TAG" --title "Onyz OS ${TAG}" --notes-file /tmp/release-notes.md --latest
+          fi
           gh release upload "$TAG" $ASSETS --clobber

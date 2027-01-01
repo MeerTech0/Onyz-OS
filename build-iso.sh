@@ -89,10 +89,15 @@ if [ "${1:-}" = --fetch-rebuilds ] || [ -n "${WILDOS_REBUILDS_FROM:-}" ]; then
         -e WILDOS_PATCH_COUNTS="$patch_counts" \
         -e WILDOS_REBUILDS_FROM \
         -e WILDOS_REBUILDS_PRUNE \
+        -e WILDOS_REBUILDS_MATCH_BASE \
         -e GITHUB_ACTIONS \
         -v "$PWD":/src:ro \
         -v "$rebuilds":/rebuilds \
         wildos-builder bash /src/tools/fetch-rebuilds.sh
+    if [ -f "$rebuilds/.resolved-patch-counts" ]; then
+        patch_counts="$patch_counts $(cat "$rebuilds/.resolved-patch-counts")"
+        echo "Using resolved rebuild patch counts: $(cat "$rebuilds/.resolved-patch-counts")"
+    fi
     if [ "${1:-}" = --fetch-rebuilds ]; then exit 0; fi
 fi
 
