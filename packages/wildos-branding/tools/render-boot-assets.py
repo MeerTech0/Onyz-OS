@@ -131,7 +131,7 @@ GRADIENT = ('<linearGradient id="bia" gradientUnits="userSpaceOnUse" x1="0" y1="
             f'x2="0" y2="113">{STOPS}</linearGradient>')
 
 # The spark's centre inside the mark, in its 150 unit viewBox.
-SPARK_CX, SPARK_CY = 148.5, 40
+SPARK_CX, SPARK_CY = 93, 64.5
 
 
 def at(pose, body, opacity=1.0):

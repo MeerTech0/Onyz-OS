@@ -43,7 +43,7 @@ REASONS = ("firewall-off", "missing", "refused", "too-many", "no-answer")
 # Folders that hold many makers' programs. A program straight inside one is
 # blocked by itself, without the others beside it.
 SHARED = re.compile(
-    r"|program files( \(x86\))?(\\(common files|windowsapps|wild os))?|programdata"
+    r"|program files( \(x86\))?(\\(common files|windowsapps|wild os|onyz os))?|programdata"
     r"|users(\\[^\\]+(\\(desktop|downloads|documents|appdata(\\(roaming|locallow|local(\\(programs|temp|microsoft(\\windowsapps)?))?))?))?)?"
     r"|windows(\\.*)?")
 
